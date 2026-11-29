@@ -1064,7 +1064,7 @@ export default function SftpManager({ serverId, serverName, language, autoBackup
               zIndex: 99990,
               padding: editorFullscreen ? '0px' : '16px',
             }}
-            className="flex items-center justify-center bg-black/80 backdrop-blur-sm"
+            className="zd-surface-scope flex items-center justify-center bg-black/80 backdrop-blur-sm"
           >
             <div
               className={`flex flex-col overflow-hidden border border-white/15 bg-[#090d16] shadow-2xl ${

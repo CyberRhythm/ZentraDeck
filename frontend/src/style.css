@@ -17,10 +17,15 @@
     color: #f1f5f9;
     font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     overflow: hidden;
+    -webkit-font-smoothing: antialiased;
   }
 
-  html[lang="fa"], html[dir="rtl"] {
+  html[dir="rtl"] body {
     font-family: "Vazirmatn", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, sans-serif;
+  }
+
+  pre, code, .font-mono {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
 
   html[dir="rtl"] pre,
@@ -28,7 +33,6 @@
   html[dir="rtl"] .font-mono {
     direction: ltr;
     unicode-bidi: isolate;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   }
 }
 
@@ -40,9 +44,343 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.25);
+  background: rgba(148, 163, 184, 0.28);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.45);
+  background: rgba(148, 163, 184, 0.5);
+}
+
+/* SHELL-SCOPED ADAPTERS */
+/* All 8 server sections + Fleet + Broadcast & Modals adapt completely to active shell.
+   Terminal surfaces ([data-terminal-surface="true"]) and preview swatches ([data-shell-preserve="true"]) stay 100% isolated. */
+
+/* =========================================================
+   1. BENTO DOCK — Matte Obsidian, Pill Controls, Lime Accent
+   ========================================================= */
+[data-shell="bento"] .zd-surface-scope .fixed.inset-0 {
+  background-color: rgba(6, 7, 10, 0.74) !important;
+}
+
+/* Primary cards & modal dialogs */
+[data-shell="bento"] .zd-surface-scope :where(.bg-slate-900, .bg-slate-900\/40, .bg-slate-900\/50, .bg-slate-900\/60, .bg-slate-900\/65, .bg-slate-900\/70, .bg-slate-900\/80, .bg-slate-900\/85, .bg-slate-900\/90, .bg-slate-900\/95, .bg-\[\#090d16\]):not([data-terminal-surface="true"]):not([data-terminal-surface="true"] *):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  background-color: #161820 !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Recessed inputs, tables, logs, sub-cards */
+[data-shell="bento"] .zd-surface-scope :where(.bg-slate-950, .bg-slate-950\/30, .bg-slate-950\/35, .bg-slate-950\/40, .bg-slate-950\/50, .bg-slate-950\/55, .bg-slate-950\/60, .bg-slate-950\/70, .bg-slate-950\/75, .bg-slate-950\/80, .bg-slate-950\/85, .bg-slate-950\/90, .bg-slate-950\/95, .bg-\[\#05080f\], .bg-\[\#060911\]):not(.fixed):not([data-terminal-surface="true"]):not([data-terminal-surface="true"] *):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  background-color: #0e1016 !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Bento geometry: generous modular tiles & pill buttons */
+[data-shell="bento"] .zd-surface-scope :where(.rounded-3xl, .rounded-2xl):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  border-radius: 26px !important;
+}
+[data-shell="bento"] .zd-surface-scope :where(.rounded-xl):not(button):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  border-radius: 18px !important;
+}
+[data-shell="bento"] .zd-surface-scope button:where(.rounded-xl, .rounded-lg, .rounded-md):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  border-radius: 9999px !important;
+}
+
+/* Bento primary action buttons -> Solid Electric Lime Pill */
+[data-shell="bento"] .zd-surface-scope button:where(.from-indigo-500, .from-cyan-500, .from-cyan-400, .bg-indigo-500, .bg-cyan-500):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  background-image: none !important;
+  background-color: #bef264 !important;
+  color: #09090b !important;
+  border-color: #bef264 !important;
+  font-weight: 700 !important;
+}
+[data-shell="bento"] .zd-surface-scope button:where(.from-indigo-500, .from-cyan-500, .from-cyan-400, .bg-indigo-500, .bg-cyan-500):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) * {
+  color: #09090b !important;
+}
+
+/* Bento soft accent badges & active tabs */
+[data-shell="bento"] .zd-surface-scope :where(.bg-cyan-500\/10, .bg-cyan-500\/15, .bg-cyan-500\/20, .bg-cyan-500\/25, .bg-cyan-400\/10, .bg-indigo-500\/10, .bg-indigo-500\/15, .bg-indigo-500\/20, .bg-indigo-500\/25, .bg-indigo-500\/30, .bg-indigo-500\/35):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  background-color: rgba(190, 242, 100, 0.14) !important;
+  border-color: rgba(190, 242, 100, 0.35) !important;
+  color: #d9f99d !important;
+}
+[data-shell="bento"] .zd-surface-scope :where(.text-cyan-300, .text-cyan-400, .text-cyan-200, .text-indigo-300, .text-indigo-400, .text-indigo-200):not([data-terminal-surface="true"] *):not([data-shell-preserve="true"] *) {
+  color: #bef264 !important;
+}
+[data-shell="bento"] .zd-surface-scope :where(.border-cyan-400, .border-cyan-400\/50, .border-cyan-400\/40, .border-cyan-400\/30, .border-cyan-400\/25, .border-indigo-400\/40, .border-indigo-400\/30, .border-indigo-400\/25):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  border-color: rgba(190, 242, 100, 0.45) !important;
+}
+[data-shell="bento"] .zd-surface-scope :where(input, textarea, select):focus {
+  border-color: rgba(190, 242, 100, 0.65) !important;
+}
+[data-shell="bento"] .zd-surface-scope option {
+  background-color: #161820 !important;
+  color: #f4f4f5 !important;
+}
+
+/* =========================================================
+   2. COCKPIT — Flat Engineering 2px Console, Tactical Amber
+   ========================================================= */
+[data-shell="cockpit"] .zd-surface-scope .fixed.inset-0 {
+  background-color: rgba(4, 5, 7, 0.8) !important;
+  backdrop-filter: none !important;
+}
+
+/* Remove all rounded softness & blur across inner views and modals */
+[data-shell="cockpit"] .zd-surface-scope :where(.rounded-3xl, .rounded-2xl, .rounded-xl, .rounded-lg, .rounded-md, .rounded-full):not(.animate-ping):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  border-radius: 2px !important;
+}
+[data-shell="cockpit"] .zd-surface-scope :where(.backdrop-blur-xl, .backdrop-blur-md, .backdrop-blur-sm) {
+  backdrop-filter: none !important;
+}
+
+/* Primary panels & modals */
+[data-shell="cockpit"] .zd-surface-scope :where(.bg-slate-900, .bg-slate-900\/40, .bg-slate-900\/50, .bg-slate-900\/60, .bg-slate-900\/65, .bg-slate-900\/70, .bg-slate-900\/80, .bg-slate-900\/85, .bg-slate-900\/90, .bg-slate-900\/95, .bg-\[\#090d16\]):not([data-terminal-surface="true"]):not([data-terminal-surface="true"] *):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  background-color: #111318 !important;
+  border-color: #262b35 !important;
+  box-shadow: none !important;
+}
+
+/* Recessed inputs, tables, logs */
+[data-shell="cockpit"] .zd-surface-scope :where(.bg-slate-950, .bg-slate-950\/30, .bg-slate-950\/35, .bg-slate-950\/40, .bg-slate-950\/50, .bg-slate-950\/55, .bg-slate-950\/60, .bg-slate-950\/70, .bg-slate-950\/75, .bg-slate-950\/80, .bg-slate-950\/85, .bg-slate-950\/90, .bg-slate-950\/95, .bg-\[\#05080f\], .bg-\[\#060911\]):not(.fixed):not([data-terminal-surface="true"]):not([data-terminal-surface="true"] *):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  background-color: #0a0b0d !important;
+  border-color: #232730 !important;
+}
+[data-shell="cockpit"] .zd-surface-scope :where(.bg-white\/5, .bg-white\/\[0\.02\], .bg-white\/\[0\.03\], .bg-white\/\[0\.04\]):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  background-color: #151820 !important;
+  border-color: #232730 !important;
+}
+
+/* Cockpit primary buttons -> Solid Tactical Amber */
+[data-shell="cockpit"] .zd-surface-scope button:where(.from-indigo-500, .from-cyan-500, .from-cyan-400, .bg-indigo-500, .bg-cyan-500):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  background-image: none !important;
+  background-color: #f59e0b !important;
+  color: #09090b !important;
+  border-color: #f59e0b !important;
+  font-weight: 700 !important;
+}
+[data-shell="cockpit"] .zd-surface-scope button:where(.from-indigo-500, .from-cyan-500, .from-cyan-400, .bg-indigo-500, .bg-cyan-500):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) * {
+  color: #09090b !important;
+}
+
+/* Cockpit soft accent badges & active filters */
+[data-shell="cockpit"] .zd-surface-scope :where(.bg-cyan-500\/10, .bg-cyan-500\/15, .bg-cyan-500\/20, .bg-cyan-500\/25, .bg-cyan-400\/10, .bg-indigo-500\/10, .bg-indigo-500\/15, .bg-indigo-500\/20, .bg-indigo-500\/25, .bg-indigo-500\/30, .bg-indigo-500\/35):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  background-color: rgba(245, 158, 11, 0.14) !important;
+  border-color: rgba(245, 158, 11, 0.45) !important;
+  color: #fbbf24 !important;
+}
+[data-shell="cockpit"] .zd-surface-scope :where(.text-cyan-300, .text-cyan-400, .text-cyan-200, .text-indigo-300, .text-indigo-400, .text-indigo-200):not([data-terminal-surface="true"] *):not([data-shell-preserve="true"] *) {
+  color: #fbbf24 !important;
+}
+[data-shell="cockpit"] .zd-surface-scope :where(.border-cyan-400, .border-cyan-400\/50, .border-cyan-400\/40, .border-cyan-400\/30, .border-cyan-400\/25, .border-indigo-400\/40, .border-indigo-400\/30, .border-indigo-400\/25):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  border-color: rgba(245, 158, 11, 0.55) !important;
+}
+[data-shell="cockpit"] .zd-surface-scope :where(input, textarea, select):focus {
+  border-color: #f59e0b !important;
+}
+[data-shell="cockpit"] .zd-surface-scope option {
+  background-color: #111318 !important;
+  color: #f4f4f5 !important;
+}
+
+/* =========================================================
+   3. ATELIER — Warm Architectural Stone, Ivory & Pine Teal
+   ========================================================= */
+[data-shell="atelier"] .zd-surface-scope {
+  color: #1c1917;
+}
+[data-shell="atelier"] .zd-surface-scope .fixed.inset-0 {
+  background-color: rgba(28, 25, 23, 0.44) !important;
+  border-color: transparent !important;
+}
+
+/* Elevated Warm Ivory Cards & Modals */
+[data-shell="atelier"] .zd-surface-scope :where(.bg-slate-900, .bg-slate-900\/40, .bg-slate-900\/50, .bg-slate-900\/60, .bg-slate-900\/65, .bg-slate-900\/70, .bg-slate-900\/80, .bg-slate-900\/85, .bg-slate-900\/90, .bg-slate-900\/95, .bg-\[\#090d16\]):not([data-terminal-surface="true"]):not([data-terminal-surface="true"] *):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  background-color: #f9f7f3 !important;
+  border-color: #d8d3c8 !important;
+  box-shadow: 0 2px 10px rgba(28, 25, 23, 0.045) !important;
+}
+
+/* Recessed Warm Sand Wells, Inputs, Code Panes, Table Headers */
+[data-shell="atelier"] .zd-surface-scope :where(.bg-slate-950, .bg-slate-950\/30, .bg-slate-950\/35, .bg-slate-950\/40, .bg-slate-950\/50, .bg-slate-950\/55, .bg-slate-950\/60, .bg-slate-950\/70, .bg-slate-950\/75, .bg-slate-950\/80, .bg-slate-950\/85, .bg-slate-950\/90, .bg-slate-950\/95, .bg-\[\#05080f\], .bg-\[\#060911\]):not(.fixed):not([data-terminal-surface="true"]):not([data-terminal-surface="true"] *):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  background-color: #edeae2 !important;
+  border-color: #d4cfc3 !important;
+}
+[data-shell="atelier"] .zd-surface-scope :where(.bg-slate-800, .bg-slate-700\/60, .bg-slate-700\/80, .bg-white\/5, .bg-white\/10, .bg-white\/\[0\.02\], .bg-white\/\[0\.03\], .bg-white\/\[0\.04\]):not([data-terminal-surface="true"]):not([data-terminal-surface="true"] *):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  background-color: #f1eee7 !important;
+  border-color: #d8d3c8 !important;
+}
+
+/* Warm Stone Borders & Dividers */
+[data-shell="atelier"] .zd-surface-scope :where(.border-white\/5, .border-white\/10, .border-white\/15, .border-white\/20, .border-slate-700, .border-slate-800):not([data-terminal-surface="true"]):not([data-terminal-surface="true"] *):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  border-color: #d8d3c8 !important;
+}
+[data-shell="atelier"] .zd-surface-scope :where(.divide-white\/5, .divide-white\/10) > :not([hidden]) ~ :not([hidden]) {
+  border-color: #e6e2d9 !important;
+}
+
+/* Deep Espresso & Warm Graphite Typography */
+[data-shell="atelier"] .zd-surface-scope :where(.text-white, .text-slate-100, .text-slate-200, .text-zinc-100, .text-zinc-200):not([data-terminal-surface="true"]):not([data-terminal-surface="true"] *):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  color: #1c1917 !important;
+}
+[data-shell="atelier"] .zd-surface-scope :where(.text-slate-300, .text-slate-400, .text-zinc-300, .text-zinc-400):not([data-terminal-surface="true"]):not([data-terminal-surface="true"] *):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  color: #57534e !important;
+}
+[data-shell="atelier"] .zd-surface-scope :where(.text-slate-500, .text-zinc-500):not([data-terminal-surface="true"]):not([data-terminal-surface="true"] *):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  color: #78716c !important;
+}
+
+/* Rich Readable Semantic Colors on Warm Ivory */
+[data-shell="atelier"] .zd-surface-scope :where(.text-cyan-200, .text-cyan-300, .text-cyan-400, .text-indigo-200, .text-indigo-300, .text-indigo-400, .text-sky-200, .text-sky-300, .text-sky-400):not([data-terminal-surface="true"] *):not([data-shell-preserve="true"] *) {
+  color: #0f766e !important;
+}
+[data-shell="atelier"] .zd-surface-scope :where(.text-emerald-200, .text-emerald-300, .text-emerald-400):not([data-terminal-surface="true"] *):not([data-shell-preserve="true"] *) {
+  color: #047857 !important;
+}
+[data-shell="atelier"] .zd-surface-scope :where(.text-amber-100, .text-amber-200, .text-amber-300, .text-amber-400):not([data-terminal-surface="true"] *):not([data-shell-preserve="true"] *) {
+  color: #b45309 !important;
+}
+[data-shell="atelier"] .zd-surface-scope :where(.text-rose-200, .text-rose-300, .text-rose-400):not([data-terminal-surface="true"] *):not([data-shell-preserve="true"] *) {
+  color: #be123c !important;
+}
+[data-shell="atelier"] .zd-surface-scope :where(.text-purple-200, .text-purple-300, .text-purple-400, .text-violet-300, .text-violet-400):not([data-terminal-surface="true"] *):not([data-shell-preserve="true"] *) {
+  color: #6d28d9 !important;
+}
+
+/* Atelier Soft Accent Pills & Selected Tabs -> Deep Pine Teal tint */
+[data-shell="atelier"] .zd-surface-scope :where(.bg-cyan-500\/10, .bg-cyan-500\/15, .bg-cyan-500\/20, .bg-cyan-500\/25, .bg-cyan-400\/10, .bg-indigo-500\/10, .bg-indigo-500\/15, .bg-indigo-500\/20, .bg-indigo-500\/25, .bg-indigo-500\/30, .bg-indigo-500\/35):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  background-color: rgba(15, 118, 110, 0.11) !important;
+  border-color: rgba(15, 118, 110, 0.34) !important;
+  color: #0f766e !important;
+}
+[data-shell="atelier"] .zd-surface-scope :where(.bg-emerald-950\/90, .bg-emerald-500\/10, .bg-emerald-500\/15, .bg-emerald-500\/20) {
+  background-color: rgba(4, 120, 87, 0.1) !important;
+  border-color: rgba(4, 120, 87, 0.3) !important;
+}
+[data-shell="atelier"] .zd-surface-scope :where(.bg-rose-950\/90, .bg-rose-500\/10, .bg-rose-500\/15, .bg-rose-500\/20) {
+  background-color: rgba(190, 18, 60, 0.09) !important;
+  border-color: rgba(190, 18, 60, 0.28) !important;
+}
+[data-shell="atelier"] .zd-surface-scope :where(.bg-amber-500\/10, .bg-amber-500\/15, .bg-amber-500\/20) {
+  background-color: rgba(180, 83, 9, 0.1) !important;
+  border-color: rgba(180, 83, 9, 0.3) !important;
+}
+
+/* Atelier Primary Solid Buttons -> Deep Pine Teal with Warm Ivory text */
+[data-shell="atelier"] .zd-surface-scope button:where(.from-indigo-500, .from-cyan-500, .from-cyan-400, .bg-indigo-500, .bg-cyan-500, .bg-emerald-500, .bg-emerald-600):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  background-image: none !important;
+  background-color: #0f766e !important;
+  border-color: #0f766e !important;
+  color: #faf8f4 !important;
+}
+[data-shell="atelier"] .zd-surface-scope button:where(.from-indigo-500, .from-cyan-500, .from-cyan-400, .bg-indigo-500, .bg-cyan-500, .bg-emerald-500, .bg-emerald-600):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) * {
+  color: #faf8f4 !important;
+}
+[data-shell="atelier"] .zd-surface-scope button:where(.bg-rose-500, .bg-rose-600) {
+  background-color: #be123c !important;
+  color: #faf8f4 !important;
+}
+[data-shell="atelier"] .zd-surface-scope button:where(.bg-rose-500, .bg-rose-600) * {
+  color: #faf8f4 !important;
+}
+
+/* Inputs, Selects, Charts & Scrollbars in Atelier */
+[data-shell="atelier"] .zd-surface-scope :where(input, textarea, select):not([data-shell-preserve="true"]) {
+  color: #1c1917 !important;
+}
+[data-shell="atelier"] .zd-surface-scope :where(input, textarea)::placeholder {
+  color: #8c857b !important;
+}
+[data-shell="atelier"] .zd-surface-scope :where(input, textarea, select):focus {
+  border-color: #0f766e !important;
+  box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.14) !important;
+}
+[data-shell="atelier"] .zd-surface-scope option {
+  background-color: #f9f7f3 !important;
+  color: #1c1917 !important;
+}
+[data-shell="atelier"] .recharts-cartesian-axis-tick-value {
+  fill: #57534e !important;
+}
+[data-shell="atelier"] .recharts-cartesian-grid line {
+  stroke: #dcd7cc !important;
+}
+/* ALERTS POPOVER SELF-MATCH */
+[data-shell="bento"] .zd-surface-scope.bg-slate-900\/95 {
+  background-color: #161820 !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  border-radius: 24px !important;
+}
+[data-shell="cockpit"] .zd-surface-scope.bg-slate-900\/95 {
+  background-color: #111318 !important;
+  border-color: #262b35 !important;
+  border-radius: 2px !important;
+  backdrop-filter: none !important;
+}
+[data-shell="atelier"] .zd-surface-scope.bg-slate-900\/95 {
+  background-color: #f9f7f3 !important;
+  border-color: #d8d3c8 !important;
+  color: #1c1917 !important;
+}
+/* PORTAL & EXTENDED MODAL SYNC */
+[data-shell="bento"] .zd-surface-scope.fixed.inset-0 {
+  background-color: rgba(6, 7, 10, 0.76) !important;
+}
+[data-shell="cockpit"] .zd-surface-scope.fixed.inset-0 {
+  background-color: rgba(4, 5, 7, 0.82) !important;
+  backdrop-filter: none !important;
+}
+[data-shell="atelier"] .zd-surface-scope.fixed.inset-0 {
+  background-color: rgba(28, 25, 23, 0.48) !important;
+}
+
+/* Additional low-opacity cyan/indigo tints & borders used in Broadcast & Settings */
+[data-shell="bento"] .zd-surface-scope :where(.bg-cyan-500\/\[0\.06\], .bg-cyan-500\/\[0\.08\], .bg-indigo-500\/\[0\.05\]):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  background-color: rgba(190, 242, 100, 0.08) !important;
+  border-color: rgba(190, 242, 100, 0.28) !important;
+}
+[data-shell="bento"] .zd-surface-scope :where(.text-cyan-100, .text-indigo-100):not([data-terminal-surface="true"] *):not([data-shell-preserve="true"] *) {
+  color: #ecfccb !important;
+}
+[data-shell="bento"] .zd-surface-scope :where(.border-cyan-400\/45, .border-indigo-400\/20, .border-indigo-400\/50):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  border-color: rgba(190, 242, 100, 0.42) !important;
+}
+[data-shell="bento"] .zd-surface-scope .bg-cyan-400:not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  background-color: #bef264 !important;
+}
+[data-shell="bento"] .zd-surface-scope input[type="range"] {
+  accent-color: #bef264 !important;
+}
+
+[data-shell="cockpit"] .zd-surface-scope :where(.bg-cyan-500\/\[0\.06\], .bg-cyan-500\/\[0\.08\], .bg-indigo-500\/\[0\.05\]):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  background-color: rgba(245, 158, 11, 0.08) !important;
+  border-color: rgba(245, 158, 11, 0.35) !important;
+}
+[data-shell="cockpit"] .zd-surface-scope :where(.text-cyan-100, .text-indigo-100):not([data-terminal-surface="true"] *):not([data-shell-preserve="true"] *) {
+  color: #fde68a !important;
+}
+[data-shell="cockpit"] .zd-surface-scope :where(.border-cyan-400\/45, .border-indigo-400\/20, .border-indigo-400\/50):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  border-color: rgba(245, 158, 11, 0.5) !important;
+}
+[data-shell="cockpit"] .zd-surface-scope .bg-cyan-400:not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  background-color: #f59e0b !important;
+}
+[data-shell="cockpit"] .zd-surface-scope input[type="range"] {
+  accent-color: #f59e0b !important;
+}
+
+[data-shell="atelier"] .zd-surface-scope :where(.bg-cyan-500\/\[0\.06\], .bg-cyan-500\/\[0\.08\], .bg-indigo-500\/\[0\.05\]):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  background-color: rgba(15, 118, 110, 0.08) !important;
+  border-color: rgba(15, 118, 110, 0.28) !important;
+}
+[data-shell="atelier"] .zd-surface-scope :where(.text-cyan-100, .text-indigo-100):not([data-terminal-surface="true"] *):not([data-shell-preserve="true"] *) {
+  color: #115e59 !important;
+}
+[data-shell="atelier"] .zd-surface-scope :where(.border-cyan-400\/45, .border-indigo-400\/20, .border-indigo-400\/50):not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  border-color: rgba(15, 118, 110, 0.38) !important;
+}
+[data-shell="atelier"] .zd-surface-scope .bg-cyan-400:not([data-shell-preserve="true"]):not([data-shell-preserve="true"] *) {
+  background-color: #0f766e !important;
+}
+[data-shell="atelier"] .zd-surface-scope input[type="range"] {
+  accent-color: #0f766e !important;
 }

@@ -50,6 +50,10 @@ export function ExportServersEncrypted(arg1) {
   return window['go']['main']['App']['ExportServersEncrypted'](arg1);
 }
 
+export function ExportServersSelected(arg1, arg2, arg3) {
+  return window['go']['main']['App']['ExportServersSelected'](arg1, arg2, arg3);
+}
+
 export function GetDemoServers() {
   return window['go']['main']['App']['GetDemoServers']();
 }
@@ -94,16 +98,28 @@ export function GetSnippets() {
   return window['go']['main']['App']['GetSnippets']();
 }
 
-export function ImportServersEncrypted(arg1) {
-  return window['go']['main']['App']['ImportServersEncrypted'](arg1);
-}
-
 export function ImportSSHConfig() {
   return window['go']['main']['App']['ImportSSHConfig']();
 }
 
+export function ImportServersEncrypted(arg1) {
+  return window['go']['main']['App']['ImportServersEncrypted'](arg1);
+}
+
+export function ImportServersFromFile(arg1, arg2) {
+  return window['go']['main']['App']['ImportServersFromFile'](arg1, arg2);
+}
+
 export function KillProcess(arg1, arg2, arg3) {
   return window['go']['main']['App']['KillProcess'](arg1, arg2, arg3);
+}
+
+export function PickVaultExportPath() {
+  return window['go']['main']['App']['PickVaultExportPath']();
+}
+
+export function PickVaultImportFile() {
+  return window['go']['main']['App']['PickVaultImportFile']();
 }
 
 export function QuitApp() {

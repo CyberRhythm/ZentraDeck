@@ -1,289 +1,402 @@
 package main
 
 import (
-	"crypto/aes"
-	"crypto/cipher"
-	crand "crypto/rand"
-	"encoding/base64"
-	"encoding/json"
-	"errors"
-	"fmt"
-	"io"
-	"os"
-	"runtime/debug"
-	"strings"
-	"time"
+"bytes"
+"crypto/aes"
+"crypto/cipher"
+"crypto/hmac"
+crand "crypto/rand"
+"crypto/sha256"
+"encoding/base64"
+"encoding/json"
+"errors"
+"fmt"
+"io"
+"os"
+"runtime/debug"
+"strings"
+"time"
+"unicode"
 
-	"golang.org/x/crypto/argon2"
+"golang.org/x/crypto/argon2"
 
-	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
+wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-// Password-protected, offline export/import of the server inventory.
+// Password-protected, offline, ZentraDeck-exclusive server vault export/import.
 //
-// The exported .zdsv file is a base64-encoded blob with the layout:
+// Format v2 (.zdvault — binary, non-text):
 //
-//	"ZDVAULT" (7 bytes) | version (1 byte) | salt (16 bytes) | AES-256-GCM(nonce || ciphertext+tag)
+//"\x89ZDVLT\x00\x02" (8 bytes) | salt (16 bytes) | AES-256-GCM(nonce || ciphertext+tag)
 //
-// The key is derived from the user's password with Argon2id; the header
-// bytes are bound as GCM additional data, so any tampering with the magic,
-// version or salt makes decryption fail. The file never leaves the machine
-// (native save/open dialogs only) - no network, no cloud, zero telemetry.
+// Key derivation binds the user's strong password to ZentraDeck's internal domain
+// key via HMAC-SHA256 before running Argon2id (t=3, m=32 MiB, p=4), and authenticates
+// the binary header + exclusive domain tag as GCM AAD. Files cannot be inspected as
+// text or decrypted by generic external tools without ZentraDeck and the user's password.
+//
+// Legacy v1 (.zdsv — base64 "ZDVAULT" header) remains readable during import.
 
 const (
-	exportMagic         = "ZDVAULT"
-	exportVersion       = 1
-	exportSaltLen       = 16
-	exportFileExt       = ".zdsv"
-	exportMinPassLength = 8
+exportLegacyMagic   = "ZDVAULT"
+exportLegacyVersion = 1
+exportVersion       = 2
+exportSaltLen       = 16
+exportFileExt       = ".zdvault"
+exportLegacyExt     = ".zdsv"
+exportMinPassLength = 10
 
-	// Argon2id, RFC 9106 first recommended option (t=3, m=32 MiB, p=4).
-	argonTime    = 3
-	argonMemory  = 32 * 1024 // KiB
-	argonThreads = 4
-	// The app caps the Go heap with GOMEMLIMIT (~14 MiB). Argon2id needs a
-	// 32 MiB scratch area, so the soft limit is raised for the one-shot KDF
-	// (otherwise the GC thrashes against the allocation) and restored after.
-	kdfMemLimit = 96 << 20
+argonTime    = 3
+argonMemory  = 32 * 1024 // KiB
+argonThreads = 4
+kdfMemLimit  = 96 << 20
 )
 
-// exportPayload is the JSON document encrypted inside a .zdsv file.
+var (
+vaultBinaryHeaderPrefix = []byte{0x89, 'Z', 'D', 'V', 'L', 'T', 0x00, byte(exportVersion)}
+vaultAppDomainKey       = []byte("ZentraDeck::Exclusive::Vault::v2::c94f8a1e7b3d2056::OfflineOnly")
+vaultExclusiveAAD       = []byte("ZentraDeck::Vault::v2::AuthenticatedContainer")
+)
+
 type exportPayload struct {
-	Version    int            `json:"version"`
-	ExportedAt time.Time      `json:"exportedAt"`
-	Servers    []ServerConfig `json:"servers"`
+Version    int            `json:"version"`
+ExportedAt time.Time      `json:"exportedAt"`
+Servers    []ServerConfig `json:"servers"`
 }
 
-// ImportSummary reports what an import changed (all counts, cancelled
-// included, so the UI can stay silent when the user just closes the dialog).
 type ImportSummary struct {
-	Added     int  `json:"added"`
-	Updated   int  `json:"updated"`
-	Cancelled bool `json:"cancelled"`
+Added     int  `json:"added"`
+Updated   int  `json:"updated"`
+Cancelled bool `json:"cancelled"`
 }
 
-func deriveExportKey(password string, salt []byte) []byte {
-	prev := debug.SetMemoryLimit(kdfMemLimit)
-	defer debug.SetMemoryLimit(prev)
-	return argon2.IDKey([]byte(password), salt, argonTime, argonMemory, argonThreads, 32)
+func validateStrongVaultPassword(password string) error {
+runes := []rune(password)
+if len(runes) < exportMinPassLength {
+return fmt.Errorf("password must be at least %d characters", exportMinPassLength)
+}
+var hasUpper, hasLower, hasDigit, hasSpecial bool
+for _, r := range runes {
+switch {
+case unicode.IsUpper(r):
+hasUpper = true
+case unicode.IsLower(r):
+hasLower = true
+case unicode.IsDigit(r):
+hasDigit = true
+case !unicode.IsSpace(r):
+hasSpecial = true
+}
+}
+if !hasUpper || !hasLower || !hasDigit || !hasSpecial {
+return errors.New("password must include uppercase, lowercase, a number, and a special character")
+}
+return nil
+}
+
+func deriveVaultV2Key(password string, salt []byte) []byte {
+prev := debug.SetMemoryLimit(kdfMemLimit)
+defer func() { debug.SetMemoryLimit(prev); go trimProcessMemory() }()
+
+mac := hmac.New(sha256.New, vaultAppDomainKey)
+mac.Write([]byte("zentradeck-vault-v2:"))
+mac.Write([]byte(password))
+boundSecret := mac.Sum(nil)
+
+return argon2.IDKey(boundSecret, salt, argonTime, argonMemory, argonThreads, 32)
+}
+
+func deriveLegacyV1Key(password string, salt []byte) []byte {
+prev := debug.SetMemoryLimit(kdfMemLimit)
+defer func() { debug.SetMemoryLimit(prev); go trimProcessMemory() }()
+return argon2.IDKey([]byte(password), salt, argonTime, argonMemory, argonThreads, 32)
 }
 
 func sealExport(plaintext, key, aad []byte) ([]byte, error) {
-	block, err := aes.NewCipher(key)
-	if err != nil {
-		return nil, err
-	}
-	gcm, err := cipher.NewGCM(block)
-	if err != nil {
-		return nil, err
-	}
-	nonce := make([]byte, gcm.NonceSize())
-	if _, err := io.ReadFull(crand.Reader, nonce); err != nil {
-		return nil, err
-	}
-	return gcm.Seal(nonce, nonce, plaintext, aad), nil
+block, err := aes.NewCipher(key)
+if err != nil {
+return nil, err
+}
+gcm, err := cipher.NewGCM(block)
+if err != nil {
+return nil, err
+}
+nonce := make([]byte, gcm.NonceSize())
+if _, err := io.ReadFull(crand.Reader, nonce); err != nil {
+return nil, err
+}
+return gcm.Seal(nonce, nonce, plaintext, aad), nil
 }
 
 func openExport(data, key, aad []byte) ([]byte, error) {
-	block, err := aes.NewCipher(key)
-	if err != nil {
-		return nil, err
-	}
-	gcm, err := cipher.NewGCM(block)
-	if err != nil {
-		return nil, err
-	}
-	if len(data) < gcm.NonceSize() {
-		return nil, errors.New("truncated data")
-	}
-	return gcm.Open(nil, data[:gcm.NonceSize()], data[gcm.NonceSize():], aad)
+block, err := aes.NewCipher(key)
+if err != nil {
+return nil, err
+}
+gcm, err := cipher.NewGCM(block)
+if err != nil {
+return nil, err
+}
+if len(data) < gcm.NonceSize() {
+return nil, errors.New("truncated data")
+}
+return gcm.Open(nil, data[:gcm.NonceSize()], data[gcm.NonceSize():], aad)
 }
 
-// buildExportBlob encrypts payload with the password and encodes the file.
+// buildExportBlob seals payload into ZentraDeck's binary v2 .zdvault container.
 func buildExportBlob(payload []byte, password string) ([]byte, error) {
-	salt := make([]byte, exportSaltLen)
-	if _, err := io.ReadFull(crand.Reader, salt); err != nil {
-		return nil, err
-	}
-	header := make([]byte, 0, len(exportMagic)+1+exportSaltLen)
-	header = append(header, exportMagic...)
-	header = append(header, byte(exportVersion))
-	header = append(header, salt...)
-
-	key := deriveExportKey(password, salt)
-	ct, err := sealExport(payload, key, header)
-	if err != nil {
-		return nil, err
-	}
-	blob := make([]byte, 0, len(header)+len(ct))
-	blob = append(blob, header...)
-	blob = append(blob, ct...)
-	encoded := make([]byte, base64.StdEncoding.EncodedLen(len(blob)))
-	base64.StdEncoding.Encode(encoded, blob)
-	return encoded, nil
+salt := make([]byte, exportSaltLen)
+if _, err := io.ReadFull(crand.Reader, salt); err != nil {
+return nil, err
 }
 
-// parseExportBlob validates the header and decrypts the file content.
+header := make([]byte, 0, len(vaultBinaryHeaderPrefix)+exportSaltLen)
+header = append(header, vaultBinaryHeaderPrefix...)
+header = append(header, salt...)
+
+aad := make([]byte, 0, len(header)+len(vaultExclusiveAAD))
+aad = append(aad, header...)
+aad = append(aad, vaultExclusiveAAD...)
+
+key := deriveVaultV2Key(password, salt)
+ct, err := sealExport(payload, key, aad)
+if err != nil {
+return nil, err
+}
+
+blob := make([]byte, 0, len(header)+len(ct))
+blob = append(blob, header...)
+blob = append(blob, ct...)
+return blob, nil
+}
+
+// parseExportBlob opens binary v2 (.zdvault) or legacy base64 v1 (.zdsv) vaults.
 func parseExportBlob(fileData []byte, password string) ([]byte, error) {
-	raw := make([]byte, base64.StdEncoding.DecodedLen(len(fileData)))
-	n, err := base64.StdEncoding.Decode(raw, []byte(strings.TrimSpace(string(fileData))))
-	if err != nil {
-		return nil, errors.New("not a ZentraDeck inventory file")
-	}
-	raw = raw[:n]
-
-	headerLen := len(exportMagic) + 1 + exportSaltLen
-	if len(raw) < headerLen {
-		return nil, errors.New("not a ZentraDeck inventory file")
-	}
-	if string(raw[:len(exportMagic)]) != exportMagic {
-		return nil, errors.New("not a ZentraDeck inventory file")
-	}
-	if raw[len(exportMagic)] != exportVersion {
-		return nil, fmt.Errorf("unsupported inventory format version %d", raw[len(exportMagic)])
-	}
-	header := raw[:headerLen]
-	salt := raw[len(exportMagic)+1 : headerLen]
-
-	key := deriveExportKey(password, salt)
-	plain, err := openExport(raw[headerLen:], key, header)
-	if err != nil {
-		return nil, errors.New("wrong password or corrupted file")
-	}
-	return plain, nil
+if len(fileData) == 0 {
+return nil, errors.New("not a ZentraDeck vault file")
 }
 
-// ExportServersEncrypted writes the full server inventory - including
-// passwords, private keys and proxy credentials that never leave the local
-// vault otherwise - into a password-encrypted .zdsv file. The user picks the
-// destination with a native save dialog. Returns the written path, or an
-// empty string when the dialog was cancelled.
+// Format v2: proprietary binary .zdvault
+if len(fileData) >= len(vaultBinaryHeaderPrefix)+exportSaltLen &&
+bytes.Equal(fileData[:len(vaultBinaryHeaderPrefix)-1], vaultBinaryHeaderPrefix[:len(vaultBinaryHeaderPrefix)-1]) {
+ver := fileData[len(vaultBinaryHeaderPrefix)-1]
+if ver != byte(exportVersion) {
+return nil, fmt.Errorf("unsupported vault format version %d", ver)
+}
+headerLen := len(vaultBinaryHeaderPrefix) + exportSaltLen
+header := fileData[:headerLen]
+salt := fileData[len(vaultBinaryHeaderPrefix):headerLen]
+
+aad := make([]byte, 0, len(header)+len(vaultExclusiveAAD))
+aad = append(aad, header...)
+aad = append(aad, vaultExclusiveAAD...)
+
+key := deriveVaultV2Key(password, salt)
+plain, err := openExport(fileData[headerLen:], key, aad)
+if err != nil {
+return nil, errors.New("wrong password or corrupted vault file")
+}
+return plain, nil
+}
+
+// Legacy Format v1: base64 .zdsv
+raw := make([]byte, base64.StdEncoding.DecodedLen(len(fileData)))
+n, err := base64.StdEncoding.Decode(raw, []byte(strings.TrimSpace(string(fileData))))
+if err != nil {
+return nil, errors.New("not a ZentraDeck vault file")
+}
+raw = raw[:n]
+
+headerLen := len(exportLegacyMagic) + 1 + exportSaltLen
+if len(raw) < headerLen || string(raw[:len(exportLegacyMagic)]) != exportLegacyMagic {
+return nil, errors.New("not a ZentraDeck vault file")
+}
+if raw[len(exportLegacyMagic)] != exportLegacyVersion {
+return nil, fmt.Errorf("unsupported vault format version %d", raw[len(exportLegacyMagic)])
+}
+header := raw[:headerLen]
+salt := raw[len(exportLegacyMagic)+1 : headerLen]
+
+key := deriveLegacyV1Key(password, salt)
+plain, err := openExport(raw[headerLen:], key, header)
+if err != nil {
+return nil, errors.New("wrong password or corrupted vault file")
+}
+return plain, nil
+}
+
+// PickVaultExportPath lets the user choose where to save the encrypted .zdvault file.
+func (a *App) PickVaultExportPath() (string, error) {
+defaultName := fmt.Sprintf("zentradeck-vault-%s%s", time.Now().Format("2006-01-02"), exportFileExt)
+savePath, err := wailsruntime.SaveFileDialog(a.ctx, wailsruntime.SaveDialogOptions{
+Title:           "Choose ZentraDeck Vault Destination",
+DefaultFilename: defaultName,
+Filters: []wailsruntime.FileFilter{
+{DisplayName: "ZentraDeck Encrypted Vault (*" + exportFileExt + ")", Pattern: "*" + exportFileExt},
+},
+})
+if err != nil {
+return "", err
+}
+savePath = strings.TrimSpace(savePath)
+if savePath == "" {
+return "", nil
+}
+if !strings.HasSuffix(strings.ToLower(savePath), exportFileExt) {
+savePath += exportFileExt
+}
+return savePath, nil
+}
+
+// PickVaultImportFile lets the user pick an encrypted .zdvault (or legacy .zdsv) file.
+func (a *App) PickVaultImportFile() (string, error) {
+openPath, err := wailsruntime.OpenFileDialog(a.ctx, wailsruntime.OpenDialogOptions{
+Title: "Select ZentraDeck Vault File",
+Filters: []wailsruntime.FileFilter{
+{DisplayName: "ZentraDeck Vault Files (*.zdvault, *.zdsv)", Pattern: "*.zdvault;*.zdsv"},
+},
+})
+if err != nil {
+return "", err
+}
+return strings.TrimSpace(openPath), nil
+}
+
+// ExportServersSelected exports only the selected server IDs (or all real servers if empty)
+// into an exclusive ZentraDeck .zdvault file protected by a strong user password.
+func (a *App) ExportServersSelected(serverIDs []string, password string, savePath string) (string, error) {
+if err := validateStrongVaultPassword(password); err != nil {
+return "", err
+}
+
+wanted := make(map[string]bool, len(serverIDs))
+for _, id := range serverIDs {
+id = strings.TrimSpace(id)
+if id != "" {
+wanted[id] = true
+}
+}
+
+a.mu.Lock()
+list := make([]ServerConfig, 0, len(a.servers))
+for _, s := range a.servers {
+if s.IsDemo {
+continue
+}
+if len(wanted) == 0 || wanted[s.ID] {
+list = append(list, s)
+}
+}
+a.mu.Unlock()
+
+if len(list) == 0 {
+return "", errors.New("no servers selected for export")
+}
+
+savePath = strings.TrimSpace(savePath)
+if savePath == "" {
+picked, err := a.PickVaultExportPath()
+if err != nil {
+return "", err
+}
+if picked == "" {
+return "", nil
+}
+savePath = picked
+} else if !strings.HasSuffix(strings.ToLower(savePath), exportFileExt) {
+savePath += exportFileExt
+}
+
+payload := exportPayload{Version: exportVersion, ExportedAt: time.Now().UTC(), Servers: list}
+plain, err := json.Marshal(payload)
+if err != nil {
+return "", err
+}
+blob, err := buildExportBlob(plain, password)
+if err != nil {
+return "", err
+}
+if err := os.WriteFile(savePath, blob, 0600); err != nil {
+return "", err
+}
+return savePath, nil
+}
+
+// ExportServersEncrypted preserves backwards compatibility by exporting all non-demo servers.
 func (a *App) ExportServersEncrypted(password string) (string, error) {
-	if len(password) < exportMinPassLength {
-		return "", fmt.Errorf("password must be at least %d characters", exportMinPassLength)
-	}
-
-	a.mu.Lock()
-	list := make([]ServerConfig, 0, len(a.servers))
-	for _, s := range a.servers {
-		if !s.IsDemo {
-			list = append(list, s)
-		}
-	}
-	a.mu.Unlock()
-	if len(list) == 0 {
-		return "", errors.New("no servers to export")
-	}
-
-	payload := exportPayload{Version: exportVersion, ExportedAt: time.Now().UTC(), Servers: list}
-	plain, err := json.Marshal(payload)
-	if err != nil {
-		return "", err
-	}
-	blob, err := buildExportBlob(plain, password)
-	if err != nil {
-		return "", err
-	}
-
-	savePath, err := wailsruntime.SaveFileDialog(a.ctx, wailsruntime.SaveDialogOptions{
-		Title:           "Export Encrypted Server Inventory",
-		DefaultFilename: "zentradeck-inventory" + exportFileExt,
-		Filters: []wailsruntime.FileFilter{
-			{DisplayName: "ZentraDeck Encrypted Inventory (*" + exportFileExt + ")", Pattern: "*" + exportFileExt},
-		},
-	})
-	if err != nil {
-		return "", err
-	}
-	if strings.TrimSpace(savePath) == "" {
-		return "", nil // user cancelled the dialog
-	}
-	if !strings.HasSuffix(strings.ToLower(savePath), exportFileExt) {
-		savePath += exportFileExt
-	}
-	if err := os.WriteFile(savePath, blob, 0600); err != nil {
-		return "", err
-	}
-	return savePath, nil
+return a.ExportServersSelected(nil, password, "")
 }
 
-// ImportServersEncrypted reads a password-encrypted .zdsv file chosen with a
-// native open dialog and merges it into the local inventory:
-//
-//   - servers whose ID already exists are updated in place (imported fields
-//     win; local secrets are kept whenever the imported entry has none, via
-//     the same mergeExistingSecrets used by the edit form),
-//   - unknown servers are appended (a missing ID gets a fresh one),
-//   - demo entries are skipped on both sides.
-//
-// The summary is returned even when the user cancels the dialog, with
-// Cancelled set, so the UI can avoid showing a toast.
+// ImportServersFromFile decrypts a user-picked .zdvault / .zdsv file and merges servers locally.
+func (a *App) ImportServersFromFile(filePath, password string) (ImportSummary, error) {
+var summary ImportSummary
+
+openPath := strings.TrimSpace(filePath)
+if openPath == "" {
+picked, err := a.PickVaultImportFile()
+if err != nil {
+return summary, err
+}
+if picked == "" {
+summary.Cancelled = true
+return summary, nil
+}
+openPath = picked
+}
+if strings.TrimSpace(password) == "" {
+return summary, errors.New("vault password is required")
+}
+
+fileData, err := os.ReadFile(openPath)
+if err != nil {
+return summary, err
+}
+plain, err := parseExportBlob(fileData, password)
+if err != nil {
+return summary, err
+}
+var payload exportPayload
+if err := json.Unmarshal(plain, &payload); err != nil {
+return summary, errors.New("wrong password or corrupted vault file")
+}
+if payload.Version > exportVersion {
+return summary, fmt.Errorf("file was created by a newer ZentraDeck version (format v%d)", payload.Version)
+}
+
+a.mu.Lock()
+defer a.mu.Unlock()
+for _, imported := range payload.Servers {
+if imported.IsDemo || strings.HasPrefix(imported.ID, "demo-") {
+continue
+}
+if strings.TrimSpace(imported.ID) == "" {
+imported.ID = newID()
+}
+merged := false
+for i := range a.servers {
+if a.servers[i].ID == imported.ID {
+imported = mergeExistingSecrets(imported, a.servers[i])
+imported.IsDemo = false
+a.servers[i] = imported
+summary.Updated++
+merged = true
+break
+}
+}
+if !merged {
+imported.IsDemo = false
+a.servers = append(a.servers, imported)
+summary.Added++
+}
+}
+if summary.Added > 0 || summary.Updated > 0 {
+if err := a.saveServersLocked(); err != nil {
+return ImportSummary{}, err
+}
+}
+return summary, nil
+}
+
+// ImportServersEncrypted preserves backwards compatibility by opening a file dialog then importing.
 func (a *App) ImportServersEncrypted(password string) (ImportSummary, error) {
-	var summary ImportSummary
-
-	openPath, err := wailsruntime.OpenFileDialog(a.ctx, wailsruntime.OpenDialogOptions{
-		Title: "Import Encrypted Server Inventory",
-		Filters: []wailsruntime.FileFilter{
-			{DisplayName: "ZentraDeck Encrypted Inventory (*" + exportFileExt + ")", Pattern: "*" + exportFileExt},
-		},
-	})
-	if err != nil {
-		return summary, err
-	}
-	if strings.TrimSpace(openPath) == "" {
-		summary.Cancelled = true
-		return summary, nil
-	}
-	if password == "" {
-		return summary, fmt.Errorf("password must be at least %d characters", exportMinPassLength)
-	}
-
-	fileData, err := os.ReadFile(openPath)
-	if err != nil {
-		return summary, err
-	}
-	plain, err := parseExportBlob(fileData, password)
-	if err != nil {
-		return summary, err
-	}
-	var payload exportPayload
-	if err := json.Unmarshal(plain, &payload); err != nil {
-		return summary, errors.New("wrong password or corrupted file")
-	}
-	if payload.Version > exportVersion {
-		return summary, fmt.Errorf("file was created by a newer ZentraDeck version (format v%d)", payload.Version)
-	}
-
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	for _, imported := range payload.Servers {
-		if imported.IsDemo || strings.HasPrefix(imported.ID, "demo-") {
-			continue
-		}
-		if strings.TrimSpace(imported.ID) == "" {
-			imported.ID = newID()
-		}
-		merged := false
-		for i := range a.servers {
-			if a.servers[i].ID == imported.ID {
-				imported = mergeExistingSecrets(imported, a.servers[i])
-				imported.IsDemo = false
-				a.servers[i] = imported
-				summary.Updated++
-				merged = true
-				break
-			}
-		}
-		if !merged {
-			imported.IsDemo = false
-			a.servers = append(a.servers, imported)
-			summary.Added++
-		}
-	}
-	if summary.Added > 0 || summary.Updated > 0 {
-		if err := a.saveServersLocked(); err != nil {
-			return ImportSummary{}, err
-		}
-	}
-	return summary, nil
+return a.ImportServersFromFile("", password)
 }

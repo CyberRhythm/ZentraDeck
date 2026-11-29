@@ -19,6 +19,7 @@ import {
 import { ClosePTY, ResizePTY, StartPTY, WritePTY } from '../wailsjs/go/main/App';
 import { EventsOn } from '../wailsjs/runtime/runtime';
 import { getPtyStrings } from './ptyI18n';
+import { getTerminalThemePreset, resolveTerminalFontFamily, type TerminalCursorStyle } from './terminalThemes';
 
 export interface PtyContainerTarget {
   id: string;
@@ -34,6 +35,11 @@ interface PtyTerminalProps {
   isVisible?: boolean;
   onStatusChange?: (status: 'connecting' | 'connected' | 'disconnected') => void;
   onExitContainer?: () => void;
+  terminalTheme?: string;
+  terminalFont?: string;
+  terminalFontSize?: number;
+  terminalCursor?: TerminalCursorStyle;
+  uiTheme?: string;
 }
 
 function b64ToBytes(b64: string): Uint8Array {
@@ -102,6 +108,11 @@ export default function PtyTerminal({
   isVisible = true,
   onStatusChange,
   onExitContainer,
+  terminalTheme = 'zentra-dark',
+  terminalFont = 'auto',
+  terminalFontSize = 13,
+  terminalCursor = 'bar',
+  uiTheme = 'carbon',
 }: PtyTerminalProps) {
   const tp = getPtyStrings(language);
 
@@ -121,7 +132,9 @@ export default function PtyTerminal({
   const [hasSelection, setHasSelection] = useState(false);
   const [copiedFlash, setCopiedFlash] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const [fontSize, setFontSize] = useState(13);
+  const resolvedTermTheme = getTerminalThemePreset(terminalTheme);
+  const resolvedFontFamily = resolveTerminalFontFamily(terminalFont, '"JetBrains Mono", Consolas, monospace');
+  const [fontSize, setFontSize] = useState(terminalFontSize);
   const onStatusChangeRef = useRef(onStatusChange);
   onStatusChangeRef.current = onStatusChange;
 
@@ -240,6 +253,20 @@ export default function PtyTerminal({
     return () => clearTimeout(t);
   }, [fontSize, runFit]);
 
+  useEffect(() => {
+    setFontSize(Math.max(10, Math.min(24, terminalFontSize)));
+  }, [terminalFontSize]);
+
+  useEffect(() => {
+    const term = termRef.current;
+    if (!term) return;
+    term.options.theme = resolvedTermTheme.theme;
+    term.options.fontFamily = resolvedFontFamily;
+    term.options.cursorStyle = terminalCursor;
+    const t = setTimeout(runFit, 20);
+    return () => clearTimeout(t);
+  }, [resolvedTermTheme, resolvedFontFamily, terminalCursor, runFit]);
+
   // Initialize xterm ONCE inside persistent DOM host
   useEffect(() => {
     const host = document.createElement('div');
@@ -254,34 +281,12 @@ export default function PtyTerminal({
 
     const term = new Terminal({
       cursorBlink: true,
-      cursorStyle: 'bar',
-      fontFamily: '"JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, monospace',
-      fontSize: 13,
+      cursorStyle: terminalCursor,
+      fontFamily: resolvedFontFamily,
+      fontSize,
       lineHeight: 1.25,
       scrollback: 1500,
-      theme: {
-        background: '#070b14',
-        foreground: '#e2e8f0',
-        cursor: '#22d3ee',
-        cursorAccent: '#070b14',
-        selectionBackground: 'rgba(34, 211, 238, 0.28)',
-        black: '#0f172a',
-        red: '#fb7185',
-        green: '#34d399',
-        yellow: '#fbbf24',
-        blue: '#60a5fa',
-        magenta: '#c084fc',
-        cyan: '#22d3ee',
-        white: '#e2e8f0',
-        brightBlack: '#475569',
-        brightRed: '#fda4af',
-        brightGreen: '#6ee7b7',
-        brightYellow: '#fde68a',
-        brightBlue: '#93c5fd',
-        brightMagenta: '#d8b4fe',
-        brightCyan: '#67e8f9',
-        brightWhite: '#f8fafc',
-      },
+      theme: resolvedTermTheme.theme,
     });
 
     const fit = new FitAddon();
@@ -645,7 +650,7 @@ export default function PtyTerminal({
           position: 'fixed',
           inset: 0,
           zIndex: 99999,
-          backgroundColor: '#070b14',
+          backgroundColor: resolvedTermTheme.theme.background || '#070b14',
           display: 'flex',
           flexDirection: 'column',
           padding: '12px',
@@ -667,7 +672,7 @@ export default function PtyTerminal({
             flex: 1,
             minHeight: 0,
             width: '100%',
-            backgroundColor: '#070b14',
+            backgroundColor: resolvedTermTheme.theme.background || '#070b14',
             borderRadius: '12px',
             border: '1px solid rgba(255,255,255,0.1)',
             padding: '10px',
@@ -694,7 +699,7 @@ export default function PtyTerminal({
         dir="ltr"
         onClick={() => termRef.current?.focus()}
         onContextMenu={handleContextMenu}
-        className="h-[460px] w-full overflow-hidden rounded-xl border border-white/10 bg-[#070b14] p-2 shadow-inner"
+        data-terminal-surface="true" style={{ backgroundColor: resolvedTermTheme.theme.background || "#070b14" }} className="h-[460px] w-full overflow-hidden rounded-xl border border-white/10 p-2 shadow-inner"
       >
         <div ref={inlineSlotRef} className="h-full w-full" />
       </div>

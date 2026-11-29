@@ -2,6 +2,11 @@ import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Bell,
+  Check,
+  Eye,
+  EyeOff,
+  FileKey2,
+  Server,
   Bug,
   Cpu,
   FolderArchive,
@@ -11,6 +16,7 @@ import {
   Heart,
   Info,
   Lock,
+  Palette,
   Power,
   RotateCcw,
   Settings,
@@ -29,20 +35,25 @@ import {
   SendTestNotification,
   SFTPClearBackups,
   SFTPGetBackupStats,
-  ExportServersEncrypted,
-  ImportServersEncrypted,
+  ExportServersSelected,
+  ImportServersFromFile,
+  PickVaultExportPath,
+  PickVaultImportFile,
 } from '../wailsjs/go/main/App';
 import { main } from '../wailsjs/go/models';
 import { BrowserOpenURL } from '../wailsjs/runtime/runtime';
 import { LANGUAGES } from './i18n';
 import { formatLocalBytes, getSettingsStrings } from './settingsI18n';
+import AppearanceSettingsTab from './AppearanceSettingsTab';
+import { getV05Strings } from './v05I18n';
 
-export type SettingsTab = 'general' | 'sftp' | 'alerts' | 'backup' | 'about';
+export type SettingsTab = 'general' | 'appearance' | 'sftp' | 'alerts' | 'backup' | 'about';
 
 interface SettingsModalProps {
   open: boolean;
   initialTab: SettingsTab;
   settings: main.AppSettings;
+  servers: main.ServerConfig[];
   appVersion: string;
   simpleLabel: string;
   proLabel: string;
@@ -60,6 +71,7 @@ export default function SettingsModal({
   open,
   initialTab,
   settings,
+  servers,
   appVersion,
   simpleLabel,
   proLabel,
@@ -87,6 +99,7 @@ export default function SettingsModal({
 
   const ts = getSettingsStrings(settings.language || 'en');
   const isRtl = settings.language === 'fa';
+  const v5 = getV05Strings(settings.language || 'en');
 
   const refreshStats = useCallback(() => {
     GetReportExportInfo().then((ri) => { if (ri) setReportInfo({ exportDir: ri.exportDir || '', isCustomDir: !!ri.isCustomDir, format: ri.format || 'md' }); }).catch(() => {});
@@ -201,15 +214,74 @@ export default function SettingsModal({
     }
   };
 
-  // --- Encrypted inventory export / import ---
+  // --- Exclusive .zdvault encrypted export / import ---
+  const realServers = (servers || []).filter((s) => !s.isDemo);
+  const [selectedExportIds, setSelectedExportIds] = useState<string[]>([]);
+  const [exportDestPath, setExportDestPath] = useState('');
   const [exportPw, setExportPw] = useState('');
   const [exportPwConfirm, setExportPwConfirm] = useState('');
+  const [showExportPw, setShowExportPw] = useState(false);
+
+  const [importFilePath, setImportFilePath] = useState('');
   const [importPw, setImportPw] = useState('');
+  const [showImportPw, setShowImportPw] = useState(false);
   const [backupBusy, setBackupBusy] = useState<'export' | 'import' | null>(null);
 
+  useEffect(() => {
+    if (open) {
+      setSelectedExportIds(realServers.map((s) => s.id));
+    }
+  }, [open, servers.length]);
+
+  const pwChecks = {
+    len: exportPw.length >= 10,
+    upper: /[A-Z]/.test(exportPw),
+    lower: /[a-z]/.test(exportPw),
+    digit: /[0-9]/.test(exportPw),
+    symbol: /[^A-Za-z0-9\s]/.test(exportPw),
+  };
+  const pwScore = Object.values(pwChecks).filter(Boolean).length;
+  const pwIsStrong = pwScore === 5;
+  const pwMatches = exportPw.length > 0 && exportPw === exportPwConfirm;
+
+  const toggleServerExport = (id: string) => {
+    setSelectedExportIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const handlePickExportPath = async () => {
+    try {
+      const picked = await PickVaultExportPath();
+      if (picked && picked.trim()) {
+        setExportDestPath(picked.trim());
+      }
+    } catch (err) {
+      onToast('error', String(err));
+    }
+  };
+
+  const handlePickImportFile = async () => {
+    try {
+      const picked = await PickVaultImportFile();
+      if (picked && picked.trim()) {
+        setImportFilePath(picked.trim());
+      }
+    } catch (err) {
+      onToast('error', String(err));
+    }
+  };
+
   const handleExportInventory = useCallback(async () => {
-    if (exportPw.length < 8) {
-      onToast('error', ts.passwordTooShort.replace('{n}', '8'));
+    if (selectedExportIds.length === 0) {
+      onToast('error', v5.errSelectServer);
+      return;
+    }
+    if (!pwIsStrong) {
+      onToast(
+        'error',
+        v5.errWeakPassword
+      );
       return;
     }
     if (exportPw !== exportPwConfirm) {
@@ -218,27 +290,32 @@ export default function SettingsModal({
     }
     setBackupBusy('export');
     try {
-      const path = await ExportServersEncrypted(exportPw);
-      if (path) {
-        onToast('success', ts.exportDone.replace('{path}', path));
+      const savedPath = await ExportServersSelected(selectedExportIds, exportPw, exportDestPath);
+      if (savedPath) {
+        onToast('success', ts.exportDone.replace('{path}', savedPath));
         setExportPw('');
         setExportPwConfirm('');
+        setExportDestPath('');
       }
     } catch (err) {
       onToast('error', String(err));
     } finally {
       setBackupBusy(null);
     }
-  }, [exportPw, exportPwConfirm, onToast, ts]);
+  }, [selectedExportIds, pwIsStrong, exportPw, exportPwConfirm, exportDestPath, v5, onToast, ts]);
 
   const handleImportInventory = useCallback(async () => {
-    if (importPw.length < 8) {
-      onToast('error', ts.passwordTooShort.replace('{n}', '8'));
+    if (!importFilePath.trim()) {
+      onToast('error', v5.errPickVaultFile);
+      return;
+    }
+    if (!importPw.trim()) {
+      onToast('error', v5.errEnterPassword);
       return;
     }
     setBackupBusy('import');
     try {
-      const summary = await ImportServersEncrypted(importPw);
+      const summary = await ImportServersFromFile(importFilePath, importPw);
       if (summary && !summary.cancelled) {
         onToast(
           'success',
@@ -247,6 +324,7 @@ export default function SettingsModal({
             .replace('{u}', String(summary.updated))
         );
         setImportPw('');
+        setImportFilePath('');
         onServersImported();
       }
     } catch (err) {
@@ -254,10 +332,10 @@ export default function SettingsModal({
     } finally {
       setBackupBusy(null);
     }
-  }, [importPw, onToast, ts, onServersImported]);
-
+  }, [importFilePath, importPw, v5, onToast, ts, onServersImported]);
   const tabs: { id: SettingsTab; label: string; icon: ReactNode }[] = [
     { id: 'general', label: ts.tabGeneral, icon: <Sliders className="h-4 w-4" /> },
+    { id: 'appearance', label: v5.tabAppearance, icon: <Palette className="h-4 w-4" /> },
     { id: 'sftp', label: ts.tabSftp, icon: <FolderArchive className="h-4 w-4" /> },
     { id: 'backup', label: ts.tabBackup, icon: <Lock className="h-4 w-4" /> },
     { id: 'alerts', label: ts.tabAlerts, icon: <Bell className="h-4 w-4" /> },
@@ -273,9 +351,9 @@ export default function SettingsModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[100000] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-md"
+      className="zd-surface-scope fixed inset-0 z-[100000] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-md"
     >
-      <div className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-slate-900/95 shadow-2xl">
+      <div className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-slate-900/95 shadow-2xl">
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
           <div className="flex items-center gap-2.5">
@@ -318,6 +396,18 @@ export default function SettingsModal({
           </nav>
 
           <div className="flex-1 space-y-3.5 overflow-y-auto p-5 text-xs">
+            {/* APPEARANCE TAB */}
+            {activeTab === 'appearance' && (
+              <AppearanceSettingsTab
+                settings={settings}
+                onUpdateSettings={onUpdateSettings}
+                onReopenWelcome={() => {
+                  onUpdateSettings({ onboardingDone: false });
+                  onClose();
+                }}
+              />
+            )}
+
             {/* GENERAL TAB */}
             {activeTab === 'general' && (
               <>
@@ -663,76 +753,296 @@ export default function SettingsModal({
             {/* BACKUP & TRANSFER TAB */}
             {activeTab === 'backup' && (
               <>
-                {/* Encrypted export */}
-                <div className="space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-3.5">
-                  <div>
-                    <div className="font-semibold text-white">{ts.backupExportTitle}</div>
-                    <div className="text-[11px] text-slate-400">{ts.backupExportDesc}</div>
+                {/* EXCLUSIVE ENCRYPTED EXPORT (.zdvault) */}
+                <div className="space-y-3.5 rounded-xl border border-white/10 bg-white/[0.03] p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2 font-semibold text-white">
+                        <FileKey2 className="h-4 w-4 text-cyan-400" />
+                        <span>{ts.backupExportTitle}</span>
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-slate-400">
+                        {v5.vaultExportDesc}
+                      </div>
+                    </div>
+                    <span dir="ltr" className="rounded-md border border-cyan-400/30 bg-cyan-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-200">
+                      .zdvault
+                    </span>
                   </div>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <input
-                      type="password"
-                      value={exportPw}
-                      onChange={(e) => setExportPw(e.target.value)}
-                      placeholder={ts.exportPasswordLabel}
-                      disabled={backupBusy !== null}
-                      className="w-full rounded-lg border border-white/10 bg-slate-950/80 px-3 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-cyan-400/50 disabled:opacity-50"
-                    />
-                    <input
-                      type="password"
-                      value={exportPwConfirm}
-                      onChange={(e) => setExportPwConfirm(e.target.value)}
-                      placeholder={ts.exportPasswordConfirmLabel}
-                      disabled={backupBusy !== null}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') handleExportInventory();
-                      }}
-                      className="w-full rounded-lg border border-white/10 bg-slate-950/80 px-3 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-cyan-400/50 disabled:opacity-50"
-                    />
+
+                  {/* Step 1: Select Servers */}
+                  <div className="space-y-2 rounded-xl border border-white/10 bg-slate-950/55 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 text-[11px] font-semibold text-white">
+                        <Server className="h-3.5 w-3.5 text-cyan-400" />
+                        {isRtl
+                          ? `انتخاب سرورها (${selectedExportIds.length} از ${realServers.length})`
+                          : `Select servers (${selectedExportIds.length} / ${realServers.length})`}
+                      </span>
+                      {realServers.length > 0 && (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedExportIds(realServers.map((s) => s.id))}
+                            className="cursor-pointer rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+                          >
+                            {v5.selectAll}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedExportIds([])}
+                            className="cursor-pointer rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+                          >
+                            {v5.clearSelection}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    {realServers.length === 0 ? (
+                      <div className="py-2 text-center text-[11px] text-slate-400">
+                        {v5.noRealServers}
+                      </div>
+                    ) : (
+                      <div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto pt-0.5">
+                        {realServers.map((srv) => {
+                          const checked = selectedExportIds.includes(srv.id);
+                          return (
+                            <button
+                              key={srv.id}
+                              type="button"
+                              onClick={() => toggleServerExport(srv.id)}
+                              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                                checked
+                                  ? 'border-cyan-400/50 bg-cyan-500/20 text-cyan-100'
+                                  : 'border-white/10 bg-slate-900/60 text-slate-400 hover:border-white/20 hover:text-white'
+                              }`}
+                            >
+                              <span
+                                className={`flex h-3.5 w-3.5 items-center justify-center rounded border ${
+                                  checked
+                                    ? 'border-cyan-400 bg-cyan-500/30 text-cyan-200'
+                                    : 'border-white/20'
+                                }`}
+                              >
+                                {checked && <Check className="h-2.5 w-2.5" />}
+                              </span>
+                              <span className="max-w-[130px] truncate">{srv.name}</span>
+                              <span dir="ltr" className="font-mono text-[9px] opacity-70">
+                                {settings.privacyMode ? '•••.•••' : srv.host}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
+
+                  {/* Step 2: Destination Location */}
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-medium text-slate-300">
+                      {v5.exportDestLabel}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div
+                        dir="ltr"
+                        title={exportDestPath}
+                        className="min-w-0 flex-1 truncate rounded-lg border border-white/10 bg-slate-950/75 px-3 py-2 font-mono text-[11px] text-slate-300"
+                      >
+                        {exportDestPath ||
+                          v5.exportDestPlaceholder}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handlePickExportPath}
+                        disabled={backupBusy !== null}
+                        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-[11px] font-semibold text-slate-200 transition hover:bg-white/10 hover:text-white"
+                      >
+                        <FolderOpen className="h-3.5 w-3.5" />
+                        {v5.browseBtn}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Step 3: Strong Password + Live Strength & Note */}
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <div className="relative">
+                        <input
+                          type={showExportPw ? 'text' : 'password'}
+                          value={exportPw}
+                          onChange={(e) => setExportPw(e.target.value)}
+                          placeholder={ts.exportPasswordLabel}
+                          disabled={backupBusy !== null}
+                          className="w-full rounded-lg border border-white/10 bg-slate-950/80 py-2 ps-3 pe-9 text-xs text-white placeholder-slate-500 outline-none focus:border-cyan-400/50 disabled:opacity-50"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowExportPw((v) => !v)}
+                          className="absolute end-2.5 top-2 cursor-pointer text-slate-400 hover:text-white"
+                        >
+                          {showExportPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
+                      </div>
+                      <input
+                        type={showExportPw ? 'text' : 'password'}
+                        value={exportPwConfirm}
+                        onChange={(e) => setExportPwConfirm(e.target.value)}
+                        placeholder={ts.exportPasswordConfirmLabel}
+                        disabled={backupBusy !== null}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') handleExportInventory();
+                        }}
+                        className="w-full rounded-lg border border-white/10 bg-slate-950/80 px-3 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-cyan-400/50 disabled:opacity-50"
+                      />
+                    </div>
+
+                    {/* Strength Meter & Checklist */}
+                    <div className="space-y-1.5 rounded-lg border border-white/10 bg-slate-950/50 p-2.5">
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className="text-slate-400">
+                          {v5.pwStrengthLabel}
+                        </span>
+                        <span
+                          className={`font-semibold ${
+                            pwIsStrong
+                              ? 'text-emerald-400'
+                              : pwScore >= 3
+                                ? 'text-amber-300'
+                                : 'text-rose-400'
+                          }`}
+                        >
+                          {exportPw.length === 0 ? v5.pwNotSet : pwIsStrong ? v5.pwStrong : pwScore >= 3 ? v5.pwMedium : v5.pwWeak}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-5 gap-1">
+                        {[1, 2, 3, 4, 5].map((lvl) => (
+                          <div
+                            key={lvl}
+                            className={`h-1 rounded-full transition ${
+                              pwScore >= lvl
+                                ? pwIsStrong
+                                  ? 'bg-emerald-400'
+                                  : pwScore >= 3
+                                    ? 'bg-amber-400'
+                                    : 'bg-rose-400'
+                                : 'bg-white/10'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 pt-0.5 text-[10px]">
+                        {[
+                          { ok: pwChecks.len, label: v5.pwRuleLen },
+                          { ok: pwChecks.upper, label: v5.pwRuleUpper },
+                          { ok: pwChecks.lower, label: v5.pwRuleLower },
+                          { ok: pwChecks.digit, label: v5.pwRuleDigit },
+                          { ok: pwChecks.symbol, label: v5.pwRuleSymbol },
+                        ].map((rule) => (
+                          <span
+                            key={rule.label}
+                            className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 ${
+                              rule.ok
+                                ? 'bg-emerald-500/15 text-emerald-300'
+                                : 'bg-white/5 text-slate-400'
+                            }`}
+                          >
+                            {rule.ok && <Check className="h-2.5 w-2.5" />}
+                            {rule.label}
+                          </span>
+                        ))}
+                      </div>
+                      <p className="text-[10px] leading-relaxed text-slate-400">
+                        {v5.pwSecurityHint}
+                      </p>
+                    </div>
+                  </div>
+
                   <button
                     type="button"
                     onClick={handleExportInventory}
-                    disabled={backupBusy !== null}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-3 py-1.5 text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-500/25 disabled:cursor-not-allowed disabled:opacity-50"
+                    disabled={backupBusy !== null || selectedExportIds.length === 0 || !pwIsStrong || !pwMatches}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-500 to-cyan-500 px-4 py-2 text-xs font-semibold text-white shadow transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
                   >
-                    <FolderOpen className="h-3.5 w-3.5" />
-                    {backupBusy === 'export' ? '…' : ts.exportBtn}
+                    <Lock className="h-3.5 w-3.5" />
+                    {backupBusy === 'export'
+                      ? '…'
+                      : isRtl
+                        ? `خروجی رمزنگاری‌شده (${selectedExportIds.length} سرور)`
+                        : `Export Encrypted Vault (${selectedExportIds.length})`}
                   </button>
                 </div>
 
-                {/* Encrypted import */}
-                <div className="space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-3.5">
+                {/* EXCLUSIVE ENCRYPTED IMPORT (.zdvault) */}
+                <div className="space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-4">
                   <div>
                     <div className="font-semibold text-white">{ts.importTitle}</div>
                     <div className="text-[11px] text-slate-400">{ts.importDesc}</div>
                   </div>
-                  <input
-                    type="password"
-                    value={importPw}
-                    onChange={(e) => setImportPw(e.target.value)}
-                    placeholder={ts.importPasswordLabel}
-                    disabled={backupBusy !== null}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') handleImportInventory();
-                    }}
-                    className="w-full rounded-lg border border-white/10 bg-slate-950/80 px-3 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-cyan-400/50 disabled:opacity-50"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleImportInventory}
-                    disabled={backupBusy !== null}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-500/15 px-3 py-1.5 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <FolderOpen className="h-3.5 w-3.5" />
-                    {backupBusy === 'import' ? '…' : ts.importBtn}
-                  </button>
+
+                  {/* Step 1: Pick Vault File */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handlePickImportFile}
+                      disabled={backupBusy !== null}
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-cyan-400/35 bg-cyan-500/15 px-3 py-2 text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
+                    >
+                      <FolderOpen className="h-3.5 w-3.5" />
+                      {v5.selectVaultFileBtn}
+                    </button>
+                    <div
+                      dir="ltr"
+                      title={importFilePath}
+                      className="min-w-0 flex-1 truncate rounded-lg border border-white/10 bg-slate-950/75 px-3 py-2 font-mono text-[11px] text-slate-300"
+                    >
+                      {importFilePath ||
+                        v5.noVaultFileSelected}
+                    </div>
+                  </div>
+
+                  {/* Step 2: Password + Import Action */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative min-w-[200px] flex-1">
+                      <input
+                        type={showImportPw ? 'text' : 'password'}
+                        value={importPw}
+                        onChange={(e) => setImportPw(e.target.value)}
+                        placeholder={ts.importPasswordLabel}
+                        disabled={backupBusy !== null}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') handleImportInventory();
+                        }}
+                        className="w-full rounded-lg border border-white/10 bg-slate-950/80 py-2 ps-3 pe-9 text-xs text-white placeholder-slate-500 outline-none focus:border-cyan-400/50 disabled:opacity-50"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowImportPw((v) => !v)}
+                        className="absolute end-2.5 top-2 cursor-pointer text-slate-400 hover:text-white"
+                      >
+                        {showImportPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleImportInventory}
+                      disabled={backupBusy !== null || !importFilePath.trim() || !importPw.trim()}
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-4 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      <FileKey2 className="h-3.5 w-3.5" />
+                      {backupBusy === 'import'
+                        ? '…'
+                        : v5.decryptImportBtn}
+                    </button>
+                  </div>
                 </div>
 
                 {/* Security note */}
                 <div className="flex items-start gap-2 rounded-xl border border-emerald-400/20 bg-emerald-500/10 p-3 text-[11px] text-emerald-200">
                   <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-                  <span>{ts.backupSecurityNote}</span>
+                  <span>
+                    {v5.vaultSecurityBanner}
+                  </span>
                 </div>
               </>
             )}

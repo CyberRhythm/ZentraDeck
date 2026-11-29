@@ -108,13 +108,19 @@ jobs:
           wails build -clean -platform "windows/${{ matrix.arch }}" -nsis
           New-Item -ItemType Directory -Force -Path dist | Out-Null
 
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -notmatch '^v[0-9]') {
+            $ver = (Get-Content wails.json -Raw | ConvertFrom-Json).info.productVersion
+            $tag = "v$ver"
+          }
+
           $exe = Get-ChildItem -Path build\bin\*.exe | Where-Object { $_.Name -notlike '*installer*' } | Select-Object -First 1
           if (-not $exe) { throw "Portable executable not found!" }
-          Compress-Archive -Path $exe.FullName -DestinationPath "dist\ZentraDeck-windows-${{ matrix.arch }}-portable.zip" -Force
+          Compress-Archive -Path $exe.FullName -DestinationPath "dist\ZentraDeck-windows-${{ matrix.arch }}-portable-$tag.zip" -Force
 
           $inst = Get-ChildItem -Path build\bin\*installer*.exe | Select-Object -First 1
           if ($inst) {
-            Copy-Item -Path $inst.FullName -Destination "dist\ZentraDeck-windows-${{ matrix.arch }}-installer.exe" -Force
+            Copy-Item -Path $inst.FullName -Destination "dist\ZentraDeck-windows-${{ matrix.arch }}-installer-$tag.exe" -Force
           }
 
       - name: Upload Windows artifacts
@@ -153,12 +159,17 @@ jobs:
           wails build -clean -platform darwin/universal
           mkdir -p dist dmg_stage
 
+          TAG="${GITHUB_REF_NAME:-}"
+          if ! [[ "$TAG" =~ ^v[0-9] ]]; then
+            TAG="v$(node -p "require('./wails.json').info.productVersion")"
+          fi
+
           APP_BUNDLE=$(find build/bin -maxdepth 1 -name "*.app" | head -n 1)
-          ditto -c -k --sequesterRsrc --keepParent "$APP_BUNDLE" dist/ZentraDeck-macos-universal-portable.zip
+          ditto -c -k --sequesterRsrc --keepParent "$APP_BUNDLE" "dist/ZentraDeck-macos-universal-portable-${TAG}.zip"
 
           cp -R "$APP_BUNDLE" dmg_stage/
           ln -s /Applications dmg_stage/Applications
-          hdiutil create -volname "ZentraDeck" -srcfolder dmg_stage -ov -format UDZO dist/ZentraDeck-macos-universal-installer.dmg
+          hdiutil create -volname "ZentraDeck" -srcfolder dmg_stage -ov -format UDZO "dist/ZentraDeck-macos-universal-installer-${TAG}.dmg"
 
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@v4
@@ -214,11 +225,14 @@ jobs:
           BIN_NAME=$(basename "$BIN_PATH")
           chmod 755 "$BIN_PATH"
 
-          # 1. Portable .tar.gz
-          tar -czf "dist/ZentraDeck-linux-${{ matrix.arch }}-portable.tar.gz" -C build/bin "$BIN_NAME"
+          TAG="${GITHUB_REF_NAME:-}"
+          if ! [[ "$TAG" =~ ^v[0-9] ]]; then
+            TAG="v$(node -p "require('./wails.json').info.productVersion")"
+          fi
+          VER="${TAG#v}"
 
-          VER="${GITHUB_REF_NAME#v}"
-          if ! [[ "$VER" =~ ^[0-9] ]]; then VER="0.3.0"; fi
+          # 1. Portable .tar.gz
+          tar -czf "dist/ZentraDeck-linux-${{ matrix.arch }}-portable-${TAG}.tar.gz" -C build/bin "$BIN_NAME"
 
           cat <<'EOF' > pkg_stage/zentradeck.desktop
           [Desktop Entry]
@@ -278,9 +292,9 @@ jobs:
                 - webkit2gtk-4.1
           EOF
 
-          nfpm package --config pkg_stage/nfpm.yaml --packager deb --target "dist/ZentraDeck-linux-${{ matrix.arch }}.deb"
-          nfpm package --config pkg_stage/nfpm.yaml --packager rpm --target "dist/ZentraDeck-linux-${{ matrix.arch }}.rpm"
-          nfpm package --config pkg_stage/nfpm.yaml --packager archlinux --target "dist/ZentraDeck-linux-${{ matrix.arch }}.pkg.tar.zst"
+          nfpm package --config pkg_stage/nfpm.yaml --packager deb --target "dist/ZentraDeck-linux-${{ matrix.arch }}-${TAG}.deb"
+          nfpm package --config pkg_stage/nfpm.yaml --packager rpm --target "dist/ZentraDeck-linux-${{ matrix.arch }}-${TAG}.rpm"
+          nfpm package --config pkg_stage/nfpm.yaml --packager archlinux --target "dist/ZentraDeck-linux-${{ matrix.arch }}-${TAG}.pkg.tar.zst"
 
           # 3. Universal Linux AppImage
           APPDIR="pkg_stage/ZentraDeck.AppDir"
@@ -302,7 +316,7 @@ jobs:
 
           curl -fsSL "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${{ matrix.ai_arch }}.AppImage" -o pkg_stage/appimagetool
           chmod +x pkg_stage/appimagetool
-          APPIMAGE_EXTRACT_AND_RUN=1 ARCH="${{ matrix.ai_arch }}" ./pkg_stage/appimagetool "$APPDIR" "dist/ZentraDeck-linux-${{ matrix.arch }}.AppImage"
+          APPIMAGE_EXTRACT_AND_RUN=1 ARCH="${{ matrix.ai_arch }}" ./pkg_stage/appimagetool "$APPDIR" "dist/ZentraDeck-linux-${{ matrix.arch }}-${TAG}.AppImage"
 
           ls -lh dist/
 
