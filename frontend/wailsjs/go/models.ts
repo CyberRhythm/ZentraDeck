@@ -54,6 +54,12 @@ export namespace main {
 	    sftpBackupDir: string;
 	    reportExportDir: string;
 	    reportExportFormat: string;
+	    uiTheme: string;
+	    onboardingDone: boolean;
+	    terminalTheme: string;
+	    terminalFont: string;
+	    terminalFontSize: number;
+	    terminalCursor: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new AppSettings(source);
@@ -74,6 +80,12 @@ export namespace main {
 	        this.sftpBackupDir = source["sftpBackupDir"];
 	        this.reportExportDir = source["reportExportDir"];
 	        this.reportExportFormat = source["reportExportFormat"];
+	        this.uiTheme = source["uiTheme"];
+	        this.onboardingDone = source["onboardingDone"];
+	        this.terminalTheme = source["terminalTheme"];
+	        this.terminalFont = source["terminalFont"];
+	        this.terminalFontSize = source["terminalFontSize"];
+	        this.terminalCursor = source["terminalCursor"];
 	    }
 	}
 	export class BroadcastResult {
@@ -435,11 +447,11 @@ export namespace main {
 	    added: number;
 	    updated: number;
 	    cancelled: boolean;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new ImportSummary(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.added = source["added"];

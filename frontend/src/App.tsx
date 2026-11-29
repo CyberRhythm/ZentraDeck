@@ -102,6 +102,12 @@ import { getSftpStrings } from './sftpI18n';
 import type { SettingsTab } from './SettingsModal';
 const SettingsModal = lazy(() => import('./SettingsModal'));
 import { getSettingsStrings } from './settingsI18n';
+const BentoDockShell = lazy(() => import('./shells/BentoDockShell'));
+const CockpitShell = lazy(() => import('./shells/CockpitShell'));
+const AtelierShell = lazy(() => import('./shells/AtelierShell'));
+import { normalizeShellId, type AppShellProps } from './shells/types';
+const WelcomeOnboarding = lazy(() => import('./WelcomeOnboarding'));
+import type { TerminalCursorStyle } from './terminalThemes';
 const HistoryPanel = lazy(() => import('./HistoryPanel'));
 import { getHistoryStrings } from './historyI18n';
 const SecurityCronPanel = lazy(() => import('./SecurityCronPanel'));
@@ -298,18 +304,28 @@ function HelpTip({ text }: { text: string }) {
 }
 
 export default function App() {
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [settings, setSettings] = useState<main.AppSettings>(() =>
     main.AppSettings.createFrom({
       language: 'en',
       viewMode: 'simple',
       privacyMode: false,
       pollIntervalSec: 2,
+      uiTheme: 'bento',
+      onboardingDone: true,
+      terminalTheme: 'zentra-dark',
+      terminalFont: 'auto',
+      terminalFontSize: 13,
+      terminalCursor: 'bar',
     })
   );
 
   const [servers, setServers] = useState<main.ServerConfig[]>([]);
   const [demoServers, setDemoServers] = useState<main.ServerConfig[]>([]);
   const [demoMode, setDemoMode] = useState<boolean>(false);
+  useEffect(() => {
+    document.documentElement.setAttribute('data-shell', normalizeShellId(settings.uiTheme));
+  }, [settings.uiTheme]);
   const [viewPage, setViewPage] = useState<'server' | 'fleet'>('server');
   const [activeTab, setActiveTab] = useState<ServerTab>('overview');
   const [termMode, setTermMode] = useState<'pty' | 'quick'>('pty');
@@ -448,6 +464,7 @@ export default function App() {
           GetDemoServers(),
         ]);
         if (loadedSettings) setSettings(loadedSettings);
+        setSettingsLoaded(true);
         const list = savedServers || [];
         const demoList = demos || [];
         setServers(list);
@@ -1049,351 +1066,10 @@ export default function App() {
     { id: 'terminal', label: t.tabTerminal, icon: <Terminal className="h-3.5 w-3.5" />, proOnly: true },
   ];
 
-  return (
-    <div className="relative flex h-screen w-screen overflow-hidden bg-[#090d16] text-slate-100 select-none">
-      {/* Ambient Background */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -left-24 -top-24 h-96 w-96 rounded-full bg-indigo-600/15 blur-3xl" />
-        <div className="absolute -bottom-32 right-0 h-[28rem] w-[28rem] rounded-full bg-cyan-500/10 blur-3xl" />
-      </div>
+  const activeShell = normalizeShellId(settings.uiTheme);
 
-      {/* SIDEBAR */}
-      <aside className="relative z-20 flex w-72 shrink-0 flex-col border-e border-white/10 bg-slate-950/75 backdrop-blur-xl">
-        {/* Brand */}
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 via-indigo-500 to-violet-600 shadow-lg shadow-indigo-500/25">
-              <Activity className="h-5 w-5 text-white" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-base font-bold tracking-tight text-white">ZentraDeck</span>
-                <button type="button" onClick={() => BrowserOpenURL('https://github.com/CyberRhythm/ZentraDeck/releases')} title="View releases on GitHub" className="cursor-pointer transition hover:border-cyan-400/50 hover:text-cyan-300 rounded-md border border-cyan-400/25 bg-cyan-400/10 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-300">v0.4.1</button>
-              </div>
-              <p className="text-[11px] text-slate-400">{t.openSourceFree}</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Demo Badge */}
-        {demoMode && (
-          <div className="mx-3 mt-3 flex items-center justify-between rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-            <span className="flex items-center gap-1.5 font-semibold">
-              <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-              {t.demoBadge}
-            </span>
-            <button
-              onClick={handleToggleDemo}
-              className="rounded-md bg-amber-500/20 px-2 py-0.5 text-[11px] font-medium text-amber-100 transition hover:bg-amber-500/35"
-            >
-              {t.exitDemo}
-            </button>
-          </div>
-        )}
-
-        {/* Fleet Overview Switch */}
-        <div className="px-3 pt-3">
-          <button
-            onClick={() => setViewPage('fleet')}
-            className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-              viewPage === 'fleet'
-                ? 'border-cyan-400/40 bg-cyan-500/15 text-cyan-200 shadow'
-                : 'border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/[0.07] hover:text-white'
-            }`}
-          >
-            <span className="flex items-center gap-2">
-              <LayoutGrid className="h-4 w-4 text-cyan-400" />
-              {t.fleetOverview}
-            </span>
-            <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] text-slate-200">
-              {fleetStats.online}/{fleetStats.total}
-            </span>
-          </button>
-        </div>
-
-        {/* Server List Header */}
-        <div className="flex items-center justify-between px-4 pb-2 pt-4">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            {t.servers} ({activeServers.length})
-          </span>
-          <button
-            onClick={handleOpenAddServer}
-            className="flex items-center gap-1 rounded-lg bg-indigo-500/20 px-2.5 py-1 text-xs font-medium text-indigo-300 transition hover:bg-indigo-500/35 hover:text-white"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            {t.addServer}
-          </button>
-        </div>
-
-        {/* Server Items */}
-        <div className="flex-1 space-y-1.5 overflow-y-auto px-3 py-1">
-          {activeServers.length === 0 ? (
-            <div className="mt-4 rounded-xl border border-dashed border-white/10 bg-white/[0.02] p-4 text-center">
-              <Server className="mx-auto mb-2 h-6 w-6 text-slate-500" />
-              <p className="text-xs font-medium text-slate-300">{t.noServers}</p>
-            </div>
-          ) : (
-            activeServers.map((srv) => {
-              const m = metricsMap[srv.id];
-              const isSelected = viewPage === 'server' && selectedServer?.id === srv.id;
-              const isOnline = m?.online;
-              return (
-                <div
-                  key={srv.id}
-                  onClick={() => {
-                    setSelectedId(srv.id);
-                    setViewPage('server');
-                  }}
-                  className={`group relative cursor-pointer rounded-xl border p-3 transition-all ${
-                    isSelected
-                      ? 'border-cyan-400/40 bg-gradient-to-r from-indigo-500/20 to-cyan-500/10 shadow-md shadow-indigo-950/40'
-                      : 'border-white/5 bg-white/[0.02] hover:border-white/15 hover:bg-white/[0.05]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="relative flex h-2.5 w-2.5 shrink-0">
-                        {isOnline && (
-                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
-                        )}
-                        <span
-                          className={`relative inline-flex h-2.5 w-2.5 rounded-full ${
-                            m === undefined
-                              ? 'bg-slate-500'
-                              : isOnline
-                                ? 'bg-emerald-400'
-                                : 'bg-rose-500'
-                          }`}
-                        />
-                      </span>
-                      <span className="truncate text-sm font-semibold text-white">{srv.name}</span>
-                    </div>
-
-                    {!srv.isDemo && (
-                      <div className="flex items-center gap-1 opacity-0 transition group-hover:opacity-100">
-                        <button
-                          onClick={(e) => handleOpenEditServer(srv, e)}
-                          title={t.editServer}
-                          className="rounded-md p-1 text-slate-400 hover:bg-white/10 hover:text-white"
-                        >
-                          <Edit3 className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          onClick={(e) => handleDeleteServer(srv, e)}
-                          title={t.deleteServer}
-                          className="rounded-md p-1 text-slate-400 hover:bg-rose-500/20 hover:text-rose-300"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400">
-                    <span className="truncate font-mono">
-                      {maskText(srv.host, settings.privacyMode)}
-                    </span>
-                    <div className="flex items-center gap-1">
-                      {ptyStatusMap[srv.id] === 'connected' && (
-                        <span
-                          title="Active PTY terminal session"
-                          className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300 ring-1 ring-emerald-400/25"
-                        >
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                          PTY
-                        </span>
-                      )}
-                      {srv.useProxy && (
-                        <span className="rounded bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-medium text-cyan-300">
-                          SOCKS5
-                        </span>
-                      )}
-                      <span className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-slate-300">
-                        {srv.group}
-                      </span>
-                    </div>
-                  </div>
-
-                  {m?.online && (
-                    <div className="mt-2 grid grid-cols-3 gap-1.5 text-[10px] text-slate-300">
-                      <div className="rounded bg-slate-900/70 px-1.5 py-0.5 text-center">
-                        CPU <span className="font-semibold text-cyan-300">{m.cpuPercent}%</span>
-                      </div>
-                      <div className="rounded bg-slate-900/70 px-1.5 py-0.5 text-center">
-                        RAM <span className="font-semibold text-indigo-300">{m.ramPercent}%</span>
-                      </div>
-                      <div className="rounded bg-slate-900/70 px-1.5 py-0.5 text-center">
-                        DSK <span className="font-semibold text-emerald-300">{m.diskPercent}%</span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })
-          )}
-        </div>
-
-        {/* Bottom Actions */}
-        <div className="space-y-1.5 border-t border-white/10 p-3">
-          <button
-            onClick={handleImportSSH}
-            className="flex w-full items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-white/20 hover:bg-white/[0.07] hover:text-white"
-          >
-            <FileDown className="h-4 w-4 text-cyan-400" />
-            <span className="truncate">{t.importSSH}</span>
-            <span className="ms-auto"><HelpTip text={h.importSSH} /></span>
-          </button>
-
-          <button
-            onClick={handleToggleDemo}
-            className="flex w-full items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-amber-400/30 hover:bg-amber-500/10 hover:text-amber-200"
-          >
-            <Sparkles className="h-4 w-4 text-amber-400" />
-            <span className="truncate">{demoMode ? t.exitDemo : t.demoSandbox}</span>
-          </button>
-
-          <button
-            onClick={() => setSupportModalOpen(true)}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-400/20 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-200 transition hover:border-rose-400/40 hover:bg-rose-500/20 hover:text-white"
-          >
-            <Heart className="h-3.5 w-3.5 fill-rose-400 text-rose-400" />
-            <span>{t.supportProject}</span>
-          </button>
-        </div>
-      </aside>
-
-      {/* MAIN CONTENT */}
-      <div className="relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* TOP HEADER */}
-        <header className="relative z-30 flex shrink-0 items-center justify-between gap-4 border-b border-white/10 bg-slate-950/75 px-6 py-3.5 backdrop-blur-xl">
-          <div className="min-w-0">
-            {viewPage === 'fleet' ? (
-              <div>
-                <h1 className="flex items-center gap-2 text-lg font-bold text-white">{t.fleetOverview}<HelpTip text={h.fleetOverview} /></h1>
-                <p className="mt-0.5 text-xs text-slate-400">
-                  {fleetStats.online}/{fleetStats.total} {t.onlineServers} {DOT} {t.avgCpu}:{' '}
-                  <span className="text-cyan-300">{fleetStats.avgCpu}%</span> {DOT} {t.avgRam}:{' '}
-                  <span className="text-indigo-300">{fleetStats.avgRam}%</span>
-                </p>
-              </div>
-            ) : selectedServer ? (
-              <div>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h1 className="truncate text-lg font-bold text-white">{selectedServer.name}</h1>
-                  <span className="rounded-lg border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-xs text-slate-300">
-                    {settings.privacyMode
-                      ? `user@${MASK_IP}`
-                      : `${selectedServer.username}@${selectedServer.host}:${selectedServer.port}`}
-                  </span>
-                  {currentMetrics?.online ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-medium text-emerald-300">
-                      <Wifi className="h-3 w-3" />
-                      {t.online} {DOT} {currentMetrics.latencyMs} ms
-                    </span>
-                  ) : currentMetrics ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/30 bg-rose-500/15 px-2.5 py-0.5 text-xs font-medium text-rose-300">
-                      <WifiOff className="h-3 w-3" />
-                      {t.offline}
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-500/30 bg-slate-500/15 px-2.5 py-0.5 text-xs text-slate-300">
-                      <RefreshCw className="h-3 w-3 animate-spin" />
-                      {t.connecting}
-                    </span>
-                  )}
-                </div>
-                {currentMetrics?.online && (
-                  <p className="mt-0.5 truncate text-xs text-slate-400">
-                    {currentMetrics.os || 'Linux'} {DOT} Kernel {currentMetrics.kernel || '-'} {DOT}{' '}
-                    {t.uptime}: <span className="text-slate-200">{currentMetrics.uptime || '-'}</span>
-                  </p>
-                )}
-              </div>
-            ) : (
-              <h1 className="text-lg font-bold text-white">ZentraDeck</h1>
-            )}
-          </div>
-
-          {/* Right Controls */}
-          <div className="flex shrink-0 items-center gap-2">
-            {viewPage === 'server' && selectedServer?.isDemo && (
-              <button
-                onClick={handleToggleDemoOutage}
-                className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
-                  currentMetrics?.online === false
-                    ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
-                    : 'border-rose-400/30 bg-rose-500/10 text-rose-200 hover:bg-rose-500/20'
-                }`}
-              >
-                <Power className="h-3.5 w-3.5" />
-                {currentMetrics?.online === false ? t.restoreServer : t.simulateOutage}
-              </button>
-            )}
-
-            {viewPage === 'server' && isPro && selectedServer && currentMetrics?.online && (
-              <button
-                onClick={handleRebootServer}
-                title={t.rebootServer}
-                className="flex items-center gap-1.5 rounded-xl border border-amber-400/25 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-200 transition hover:bg-amber-500/20"
-              >
-                <RotateCw className="h-3.5 w-3.5" />
-                {t.rebootServer}
-              </button>
-            )}
-
-            {/* Simple / Pro Toggle */}
-            <div className="flex rounded-xl border border-white/10 bg-slate-900/80 p-0.5 text-xs">
-              <button
-                onClick={() => updateSettings({ viewMode: 'simple' })}
-                className={`rounded-lg px-3 py-1 font-medium transition ${
-                  !isPro ? 'bg-indigo-500 text-white shadow' : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                {t.simpleMode}
-              </button>
-              <button
-                onClick={() => updateSettings({ viewMode: 'pro' })}
-                className={`rounded-lg px-3 py-1 font-medium transition ${
-                  isPro ? 'bg-cyan-500 text-slate-950 shadow' : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                {t.proMode}
-              </button>
-            </div>
-
-            {/* Privacy Toggle */}
-            <button
-              onClick={() => updateSettings({ privacyMode: !settings.privacyMode })}
-              title={`${t.privacyMode} - ${h.privacyMode}`}
-              className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition ${
-                settings.privacyMode
-                  ? 'border-cyan-400/40 bg-cyan-500/20 text-cyan-200'
-                  : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
-              }`}
-            >
-              {settings.privacyMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            </button>
-
-            {/* Alerts */}
-            <div className="relative">
-              <button
-                onClick={() => {
-                  setAlertsOpen((v) => !v);
-                  setAlerts((prev) => prev.map((a) => ({ ...a, read: true })));
-                }}
-                className="relative flex items-center justify-center rounded-xl border border-white/10 bg-white/5 p-2 text-slate-300 transition hover:bg-white/10 hover:text-white"
-              >
-                <Bell className="h-4 w-4" />
-                {unreadAlerts > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white">
-                    {unreadAlerts}
-                  </span>
-                )}
-              </button>
-
-              {alertsOpen && (() => {
-                return (
-                <div className="absolute end-0 mt-2 w-80 rounded-2xl border border-white/15 bg-slate-900/95 p-3 shadow-2xl backdrop-blur-xl">
+  const alertsPopoverNode = (
+    <div className="zd-surface-scope absolute end-0 z-50 mt-2 text-slate-100 w-80 rounded-2xl border border-white/15 bg-slate-900/95 p-3 shadow-2xl backdrop-blur-xl">
                   <div className="mb-2 flex items-center justify-between border-b border-white/10 pb-2">
                     <span className="text-xs font-semibold text-white">{t.alerts}</span>
                     <div className="flex items-center gap-2">
@@ -1452,41 +1128,11 @@ export default function App() {
                     )}
                   </div>
                 </div>
-                );
-              })()}
-            </div>
+  );
 
-            {/* Broadcast & Snippets Trigger */}
-            <button
-              type="button"
-              onClick={() => {
-                setAlertsOpen(false);
-                setBroadcastOpen(true);
-              }}
-              title={getBroadcastStrings(settings.language).triggerBtn}
-              className="flex items-center justify-center rounded-xl border border-indigo-400/25 bg-indigo-500/10 p-2 text-indigo-200 transition hover:border-indigo-400/45 hover:bg-indigo-500/20 hover:text-white"
-            >
-              <Radio className="h-4 w-4" />
-            </button>
+  const workspaceContent = (
+    <>
 
-            {/* Settings Modal Trigger */}
-            <button
-              type="button"
-              onClick={() => {
-                setAlertsOpen(false);
-                setSettingsTab('general');
-                setSettingsModalOpen(true);
-              }}
-              title={getSettingsStrings(settings.language).settingsBtn}
-              className="flex items-center justify-center rounded-xl border border-white/10 bg-white/5 p-2 text-slate-300 transition hover:border-cyan-400/30 hover:bg-white/10 hover:text-white"
-            >
-              <Settings className="h-4 w-4" />
-            </button>
-          </div>
-        </header>
-
-        {/* MAIN SCROLL AREA */}
-        <main className="relative z-10 flex-1 overflow-y-auto p-6">
           {viewPage === 'fleet' ? (
             /* FLEET OVERVIEW GRID */
             <div className="space-y-5">
@@ -1700,6 +1346,7 @@ export default function App() {
             /* SERVER DETAIL VIEW */
             <div className="space-y-5">
               {/* Tab Bar */}
+              {activeShell === 'original' && (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-white/10 bg-slate-900/70 p-1.5 backdrop-blur-xl">
                   {navTabs
@@ -1741,6 +1388,7 @@ export default function App() {
                   </button>
                 )}
               </div>
+              )}
 
               {/* TAB 1: OVERVIEW */}
               {activeTab === 'history' && selectedServer && (
@@ -2722,6 +2370,11 @@ export default function App() {
                           language={settings.language}
                           containerTarget={ptyTargets[pid] || null}
                           isVisible={visible}
+                          terminalTheme={settings.terminalTheme}
+                          terminalFont={settings.terminalFont}
+                          terminalFontSize={settings.terminalFontSize}
+                          terminalCursor={settings.terminalCursor as TerminalCursorStyle}
+                          uiTheme={settings.uiTheme}
                           onStatusChange={(st) =>
                             setPtyStatusMap((prev) =>
                               prev[pid] === st ? prev : { ...prev, [pid]: st }
@@ -2872,9 +2525,466 @@ export default function App() {
               )}
             </div>
           )}
-        </main>
+
+    </>
+  );
+
+  const shellProps: Omit<AppShellProps, 'children'> = {
+    appVersion: 'v0.5.0',
+    isRtl,
+    isPro,
+    demoMode,
+    settings,
+    servers: activeServers,
+    selectedServer,
+    metricsMap,
+    currentMetrics,
+    currentHistory,
+    ptyStatusMap,
+    viewPage,
+    activeTab,
+    navTabs,
+    unreadAlerts,
+    alertsPopover: alertsPopoverNode,
+    alertsOpen,
+    onToggleAlerts: () => {
+      setAlertsOpen((v) => !v);
+      setAlerts((prev) => prev.map((a) => ({ ...a, read: true })));
+    },
+    onSelectServer: (id) => {
+      setSelectedId(id);
+      setViewPage('server');
+    },
+    onSelectFleet: () => setViewPage('fleet'),
+    onSelectTab: (tab) => setActiveTab(tab),
+    onOpenAddServer: handleOpenAddServer,
+    onOpenEditServer: handleOpenEditServer,
+    onDeleteServer: handleDeleteServer,
+    onToggleDemoMode: handleToggleDemo,
+    onToggleViewMode: (mode) => updateSettings({ viewMode: mode }),
+    onTogglePrivacy: () => updateSettings({ privacyMode: !settings.privacyMode }),
+    onOpenBroadcast: () => {
+      setAlertsOpen(false);
+      setBroadcastOpen(true);
+    },
+    onOpenSettings: (tab) => {
+      setAlertsOpen(false);
+      setSettingsTab(tab || 'general');
+      setSettingsModalOpen(true);
+    },
+    onOpenSupport: () => setSupportModalOpen(true),
+    labels: {
+      fleet: t.fleetOverview,
+      servers: t.servers,
+      addServer: t.addServer,
+      demo: demoMode ? t.exitDemo : t.demoSandbox,
+      online: t.online,
+      offline: t.offline,
+      connecting: t.connecting,
+      simpleMode: t.simpleMode,
+      proMode: t.proMode,
+      privacyMode: t.privacyMode,
+      broadcast: getBroadcastStrings(settings.language).triggerBtn,
+      settings: getSettingsStrings(settings.language).settingsBtn,
+      support: t.supportProject,
+    },
+  };
+
+  return (
+    <>
+    <div data-shell={activeShell} className="relative h-screen w-screen overflow-hidden">
+      {activeShell === 'bento' && (
+        <Suspense fallback={null}><BentoDockShell {...shellProps}>{workspaceContent}</BentoDockShell></Suspense>
+      )}
+      {activeShell === 'cockpit' && (
+        <Suspense fallback={null}><CockpitShell {...shellProps}>{workspaceContent}</CockpitShell></Suspense>
+      )}
+      {activeShell === 'atelier' && (
+        <Suspense fallback={null}><AtelierShell {...shellProps}>{workspaceContent}</AtelierShell></Suspense>
+      )}
+      {activeShell === 'original' && (
+    <div className="relative flex h-screen w-screen overflow-hidden bg-[#090d16] text-slate-100 select-none">
+      {/* Ambient Background */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="absolute -left-24 -top-24 h-96 w-96 rounded-full bg-indigo-600/15 blur-3xl" />
+        <div className="absolute -bottom-32 right-0 h-[28rem] w-[28rem] rounded-full bg-cyan-500/10 blur-3xl" />
       </div>
 
+      {/* SIDEBAR */}
+      <aside className="relative z-20 flex w-72 shrink-0 flex-col border-e border-white/10 bg-slate-950/75 backdrop-blur-xl">
+        {/* Brand */}
+        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 via-indigo-500 to-violet-600 shadow-lg shadow-indigo-500/25">
+              <Activity className="h-5 w-5 text-white" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-base font-bold tracking-tight text-white">ZentraDeck</span>
+                <button type="button" onClick={() => BrowserOpenURL('https://github.com/CyberRhythm/ZentraDeck/releases')} title="View releases on GitHub" className="cursor-pointer transition hover:border-cyan-400/50 hover:text-cyan-300 rounded-md border border-cyan-400/25 bg-cyan-400/10 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-300">v0.5.0</button>
+              </div>
+              <p className="text-[11px] text-slate-400">{t.openSourceFree}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Demo Badge */}
+        {demoMode && (
+          <div className="mx-3 mt-3 flex items-center justify-between rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+            <span className="flex items-center gap-1.5 font-semibold">
+              <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+              {t.demoBadge}
+            </span>
+            <button
+              onClick={handleToggleDemo}
+              className="rounded-md bg-amber-500/20 px-2 py-0.5 text-[11px] font-medium text-amber-100 transition hover:bg-amber-500/35"
+            >
+              {t.exitDemo}
+            </button>
+          </div>
+        )}
+
+        {/* Fleet Overview Switch */}
+        <div className="px-3 pt-3">
+          <button
+            onClick={() => setViewPage('fleet')}
+            className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+              viewPage === 'fleet'
+                ? 'border-cyan-400/40 bg-cyan-500/15 text-cyan-200 shadow'
+                : 'border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/[0.07] hover:text-white'
+            }`}
+          >
+            <span className="flex items-center gap-2">
+              <LayoutGrid className="h-4 w-4 text-cyan-400" />
+              {t.fleetOverview}
+            </span>
+            <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] text-slate-200">
+              {fleetStats.online}/{fleetStats.total}
+            </span>
+          </button>
+        </div>
+
+        {/* Server List Header */}
+        <div className="flex items-center justify-between px-4 pb-2 pt-4">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            {t.servers} ({activeServers.length})
+          </span>
+          <button
+            onClick={handleOpenAddServer}
+            className="flex items-center gap-1 rounded-lg bg-indigo-500/20 px-2.5 py-1 text-xs font-medium text-indigo-300 transition hover:bg-indigo-500/35 hover:text-white"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            {t.addServer}
+          </button>
+        </div>
+
+        {/* Server Items */}
+        <div className="flex-1 space-y-1.5 overflow-y-auto px-3 py-1">
+          {activeServers.length === 0 ? (
+            <div className="mt-4 rounded-xl border border-dashed border-white/10 bg-white/[0.02] p-4 text-center">
+              <Server className="mx-auto mb-2 h-6 w-6 text-slate-500" />
+              <p className="text-xs font-medium text-slate-300">{t.noServers}</p>
+            </div>
+          ) : (
+            activeServers.map((srv) => {
+              const m = metricsMap[srv.id];
+              const isSelected = viewPage === 'server' && selectedServer?.id === srv.id;
+              const isOnline = m?.online;
+              return (
+                <div
+                  key={srv.id}
+                  onClick={() => {
+                    setSelectedId(srv.id);
+                    setViewPage('server');
+                  }}
+                  className={`group relative cursor-pointer rounded-xl border p-3 transition-all ${
+                    isSelected
+                      ? 'border-cyan-400/40 bg-gradient-to-r from-indigo-500/20 to-cyan-500/10 shadow-md shadow-indigo-950/40'
+                      : 'border-white/5 bg-white/[0.02] hover:border-white/15 hover:bg-white/[0.05]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="relative flex h-2.5 w-2.5 shrink-0">
+                        {isOnline && (
+                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+                        )}
+                        <span
+                          className={`relative inline-flex h-2.5 w-2.5 rounded-full ${
+                            m === undefined
+                              ? 'bg-slate-500'
+                              : isOnline
+                                ? 'bg-emerald-400'
+                                : 'bg-rose-500'
+                          }`}
+                        />
+                      </span>
+                      <span className="truncate text-sm font-semibold text-white">{srv.name}</span>
+                    </div>
+
+                    {!srv.isDemo && (
+                      <div className="flex items-center gap-1 opacity-0 transition group-hover:opacity-100">
+                        <button
+                          onClick={(e) => handleOpenEditServer(srv, e)}
+                          title={t.editServer}
+                          className="rounded-md p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          onClick={(e) => handleDeleteServer(srv, e)}
+                          title={t.deleteServer}
+                          className="rounded-md p-1 text-slate-400 hover:bg-rose-500/20 hover:text-rose-300"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400">
+                    <span className="truncate font-mono">
+                      {maskText(srv.host, settings.privacyMode)}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      {ptyStatusMap[srv.id] === 'connected' && (
+                        <span
+                          title="Active PTY terminal session"
+                          className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300 ring-1 ring-emerald-400/25"
+                        >
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                          PTY
+                        </span>
+                      )}
+                      {srv.useProxy && (
+                        <span className="rounded bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-medium text-cyan-300">
+                          SOCKS5
+                        </span>
+                      )}
+                      <span className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-slate-300">
+                        {srv.group}
+                      </span>
+                    </div>
+                  </div>
+
+                  {m?.online && (
+                    <div className="mt-2 grid grid-cols-3 gap-1.5 text-[10px] text-slate-300">
+                      <div className="rounded bg-slate-900/70 px-1.5 py-0.5 text-center">
+                        CPU <span className="font-semibold text-cyan-300">{m.cpuPercent}%</span>
+                      </div>
+                      <div className="rounded bg-slate-900/70 px-1.5 py-0.5 text-center">
+                        RAM <span className="font-semibold text-indigo-300">{m.ramPercent}%</span>
+                      </div>
+                      <div className="rounded bg-slate-900/70 px-1.5 py-0.5 text-center">
+                        DSK <span className="font-semibold text-emerald-300">{m.diskPercent}%</span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Bottom Actions */}
+        <div className="space-y-1.5 border-t border-white/10 p-3">
+          <button
+            onClick={handleImportSSH}
+            className="flex w-full items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-white/20 hover:bg-white/[0.07] hover:text-white"
+          >
+            <FileDown className="h-4 w-4 text-cyan-400" />
+            <span className="truncate">{t.importSSH}</span>
+            <span className="ms-auto"><HelpTip text={h.importSSH} /></span>
+          </button>
+
+          <button
+            onClick={handleToggleDemo}
+            className="flex w-full items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-amber-400/30 hover:bg-amber-500/10 hover:text-amber-200"
+          >
+            <Sparkles className="h-4 w-4 text-amber-400" />
+            <span className="truncate">{demoMode ? t.exitDemo : t.demoSandbox}</span>
+          </button>
+
+          <button
+            onClick={() => setSupportModalOpen(true)}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-400/20 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-200 transition hover:border-rose-400/40 hover:bg-rose-500/20 hover:text-white"
+          >
+            <Heart className="h-3.5 w-3.5 fill-rose-400 text-rose-400" />
+            <span>{t.supportProject}</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* MAIN CONTENT */}
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden">
+        {/* TOP HEADER */}
+        <header className="relative z-30 flex shrink-0 items-center justify-between gap-4 border-b border-white/10 bg-slate-950/75 px-6 py-3.5 backdrop-blur-xl">
+          <div className="min-w-0">
+            {viewPage === 'fleet' ? (
+              <div>
+                <h1 className="flex items-center gap-2 text-lg font-bold text-white">{t.fleetOverview}<HelpTip text={h.fleetOverview} /></h1>
+                <p className="mt-0.5 text-xs text-slate-400">
+                  {fleetStats.online}/{fleetStats.total} {t.onlineServers} {DOT} {t.avgCpu}:{' '}
+                  <span className="text-cyan-300">{fleetStats.avgCpu}%</span> {DOT} {t.avgRam}:{' '}
+                  <span className="text-indigo-300">{fleetStats.avgRam}%</span>
+                </p>
+              </div>
+            ) : selectedServer ? (
+              <div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h1 className="truncate text-lg font-bold text-white">{selectedServer.name}</h1>
+                  <span className="rounded-lg border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-xs text-slate-300">
+                    {settings.privacyMode
+                      ? `user@${MASK_IP}`
+                      : `${selectedServer.username}@${selectedServer.host}:${selectedServer.port}`}
+                  </span>
+                  {currentMetrics?.online ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-medium text-emerald-300">
+                      <Wifi className="h-3 w-3" />
+                      {t.online} {DOT} {currentMetrics.latencyMs} ms
+                    </span>
+                  ) : currentMetrics ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/30 bg-rose-500/15 px-2.5 py-0.5 text-xs font-medium text-rose-300">
+                      <WifiOff className="h-3 w-3" />
+                      {t.offline}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-500/30 bg-slate-500/15 px-2.5 py-0.5 text-xs text-slate-300">
+                      <RefreshCw className="h-3 w-3 animate-spin" />
+                      {t.connecting}
+                    </span>
+                  )}
+                </div>
+                {currentMetrics?.online && (
+                  <p className="mt-0.5 truncate text-xs text-slate-400">
+                    {currentMetrics.os || 'Linux'} {DOT} Kernel {currentMetrics.kernel || '-'} {DOT}{' '}
+                    {t.uptime}: <span className="text-slate-200">{currentMetrics.uptime || '-'}</span>
+                  </p>
+                )}
+              </div>
+            ) : (
+              <h1 className="text-lg font-bold text-white">ZentraDeck</h1>
+            )}
+          </div>
+
+          {/* Right Controls */}
+          <div className="flex shrink-0 items-center gap-2">
+            {viewPage === 'server' && selectedServer?.isDemo && (
+              <button
+                onClick={handleToggleDemoOutage}
+                className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                  currentMetrics?.online === false
+                    ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                    : 'border-rose-400/30 bg-rose-500/10 text-rose-200 hover:bg-rose-500/20'
+                }`}
+              >
+                <Power className="h-3.5 w-3.5" />
+                {currentMetrics?.online === false ? t.restoreServer : t.simulateOutage}
+              </button>
+            )}
+
+            {viewPage === 'server' && isPro && selectedServer && currentMetrics?.online && (
+              <button
+                onClick={handleRebootServer}
+                title={t.rebootServer}
+                className="flex items-center gap-1.5 rounded-xl border border-amber-400/25 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-200 transition hover:bg-amber-500/20"
+              >
+                <RotateCw className="h-3.5 w-3.5" />
+                {t.rebootServer}
+              </button>
+            )}
+
+            {/* Simple / Pro Toggle */}
+            <div className="flex rounded-xl border border-white/10 bg-slate-900/80 p-0.5 text-xs">
+              <button
+                onClick={() => updateSettings({ viewMode: 'simple' })}
+                className={`rounded-lg px-3 py-1 font-medium transition ${
+                  !isPro ? 'bg-indigo-500 text-white shadow' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {t.simpleMode}
+              </button>
+              <button
+                onClick={() => updateSettings({ viewMode: 'pro' })}
+                className={`rounded-lg px-3 py-1 font-medium transition ${
+                  isPro ? 'bg-cyan-500 text-slate-950 shadow' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {t.proMode}
+              </button>
+            </div>
+
+            {/* Privacy Toggle */}
+            <button
+              onClick={() => updateSettings({ privacyMode: !settings.privacyMode })}
+              title={`${t.privacyMode} - ${h.privacyMode}`}
+              className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition ${
+                settings.privacyMode
+                  ? 'border-cyan-400/40 bg-cyan-500/20 text-cyan-200'
+                  : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+              }`}
+            >
+              {settings.privacyMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+
+            {/* Alerts */}
+            <div className="relative">
+              <button
+                onClick={() => {
+                  setAlertsOpen((v) => !v);
+                  setAlerts((prev) => prev.map((a) => ({ ...a, read: true })));
+                }}
+                className="relative flex items-center justify-center rounded-xl border border-white/10 bg-white/5 p-2 text-slate-300 transition hover:bg-white/10 hover:text-white"
+              >
+                <Bell className="h-4 w-4" />
+                {unreadAlerts > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white">
+                    {unreadAlerts}
+                  </span>
+                )}
+              </button>
+
+              {alertsOpen && alertsPopoverNode}
+            </div>
+
+            {/* Broadcast & Snippets Trigger */}
+            <button
+              type="button"
+              onClick={() => {
+                setAlertsOpen(false);
+                setBroadcastOpen(true);
+              }}
+              title={getBroadcastStrings(settings.language).triggerBtn}
+              className="flex items-center justify-center rounded-xl border border-indigo-400/25 bg-indigo-500/10 p-2 text-indigo-200 transition hover:border-indigo-400/45 hover:bg-indigo-500/20 hover:text-white"
+            >
+              <Radio className="h-4 w-4" />
+            </button>
+
+            {/* Settings Modal Trigger */}
+            <button
+              type="button"
+              onClick={() => {
+                setAlertsOpen(false);
+                setSettingsTab('general');
+                setSettingsModalOpen(true);
+              }}
+              title={getSettingsStrings(settings.language).settingsBtn}
+              className="flex items-center justify-center rounded-xl border border-white/10 bg-white/5 p-2 text-slate-300 transition hover:border-cyan-400/30 hover:bg-white/10 hover:text-white"
+            >
+              <Settings className="h-4 w-4" />
+            </button>
+          </div>
+        </header>
+
+        {/* MAIN SCROLL AREA */}
+        <main className="relative z-10 flex-1 overflow-y-auto p-6">
+          {workspaceContent}
+        </main>
+      </div>
+    </div>
+      )}
+
+      <div className="zd-surface-scope">
       {/* ADD / EDIT SERVER MODAL */}
       {serverModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
@@ -3641,7 +3751,8 @@ export default function App() {
         open={settingsModalOpen}
         initialTab={settingsTab}
         settings={settings}
-        appVersion="v0.4.1"
+        servers={servers}
+        appVersion="v0.5.0"
         simpleLabel={t.simpleMode}
         proLabel={t.proMode}
         onClose={() => setSettingsModalOpen(false)}
@@ -3688,6 +3799,28 @@ export default function App() {
           </div>
         ))}
       </div>
+      </div>
     </div>
+
+      {/* FIRST-RUN 3-STEP WELCOME WIZARD */}
+      {settingsLoaded && !settings.onboardingDone && (
+        <Suspense fallback={null}><WelcomeOnboarding
+          appVersion="0.5.0"
+          language={settings.language}
+          uiTheme={settings.uiTheme || 'bento'}
+          terminalTheme={settings.terminalTheme || 'zentra-dark'}
+          terminalFont={settings.terminalFont || 'auto'}
+          terminalFontSize={settings.terminalFontSize || 13}
+          terminalCursor={(settings.terminalCursor as TerminalCursorStyle) || 'bar'}
+          onSelectLanguage={(code) => updateSettings({ language: code })}
+          onSelectUiTheme={(shellId) => updateSettings({ uiTheme: shellId })}
+          onSelectTerminalTheme={(termId) => updateSettings({ terminalTheme: termId })}
+          onSelectTerminalFont={(fontId) => updateSettings({ terminalFont: fontId })}
+          onSelectTerminalFontSize={(size) => updateSettings({ terminalFontSize: size })}
+          onSelectTerminalCursor={(cursor) => updateSettings({ terminalCursor: cursor })}
+          onComplete={() => updateSettings({ onboardingDone: true })}
+        /></Suspense>
+      )}
+    </>
   );
 }

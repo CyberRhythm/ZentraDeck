@@ -43,6 +43,12 @@ type AppSettings struct {
 	SftpBackupDir      string `json:"sftpBackupDir"`
 	ReportExportDir    string `json:"reportExportDir"`
 	ReportExportFormat string `json:"reportExportFormat"`
+	UiTheme            string `json:"uiTheme"`
+	OnboardingDone     bool   `json:"onboardingDone"`
+	TerminalTheme      string `json:"terminalTheme"`
+	TerminalFont       string `json:"terminalFont"`
+	TerminalFontSize   int    `json:"terminalFontSize"`
+	TerminalCursor     string `json:"terminalCursor"`
 }
 
 type ServerConfig struct {
@@ -234,6 +240,36 @@ func defaultSettings() AppSettings {
 		SftpBackupDir:      "",
 		ReportExportDir:    "",
 		ReportExportFormat: "md",
+		UiTheme:            "carbon",
+		OnboardingDone:     false,
+		TerminalTheme:      "zentra-dark",
+		TerminalFont:       "auto",
+		TerminalFontSize:   13,
+		TerminalCursor:     "bar",
+	}
+}
+
+func normalizeAppearanceSettings(s *AppSettings) {
+	switch s.UiTheme {
+	case "carbon", "monolith", "tactical", "midnight", "studio", "classic":
+	default:
+		s.UiTheme = "carbon"
+	}
+	s.TerminalTheme = strings.TrimSpace(s.TerminalTheme)
+	if s.TerminalTheme == "" {
+		s.TerminalTheme = "zentra-dark"
+	}
+	s.TerminalFont = strings.TrimSpace(s.TerminalFont)
+	if s.TerminalFont == "" {
+		s.TerminalFont = "auto"
+	}
+	if s.TerminalFontSize < 10 || s.TerminalFontSize > 24 {
+		s.TerminalFontSize = 13
+	}
+	switch s.TerminalCursor {
+	case "bar", "block", "underline":
+	default:
+		s.TerminalCursor = "bar"
 	}
 }
 
@@ -313,6 +349,7 @@ func (a *App) loadSettings() error {
 	if s.ReportExportFormat != "md" && s.ReportExportFormat != "txt" {
 		s.ReportExportFormat = "md"
 	}
+	normalizeAppearanceSettings(&s)
 	a.mu.Lock()
 	s.AlertPrefsInit = true
 	a.settings = s
@@ -344,6 +381,7 @@ func (a *App) SaveSettings(s AppSettings) (AppSettings, error) {
 	if s.ReportExportFormat != "md" && s.ReportExportFormat != "txt" {
 		s.ReportExportFormat = "md"
 	}
+	normalizeAppearanceSettings(&s)
 	a.mu.Lock()
 	s.AlertPrefsInit = true
 	a.settings = s
