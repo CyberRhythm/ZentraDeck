@@ -98,6 +98,7 @@ import type { PtyContainerTarget } from './PtyTerminal';
 const PtyTerminal = lazy(() => import('./PtyTerminal'));
 import { getPtyStrings } from './ptyI18n';
 import SftpManager from './SftpManager';
+import DockerPanel from './DockerPanel';
 import { getAlertStrings } from './alertI18n';
 import { getSftpStrings } from './sftpI18n';
 import type { SettingsTab } from './SettingsModal';
@@ -1999,121 +2000,20 @@ export default function App() {
               )}
 
                             {/* TAB 3: DOCKER CONTAINERS */}
-              {activeTab === 'docker' && (
-                <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur-xl">
-                  <div className="mb-4 flex items-center gap-2">
-                    <Box className="h-4 w-4 text-sky-400" />
-                    <h3 className="flex items-center gap-2 text-sm font-semibold text-white">{t.dockerContainers}<HelpTip text={h.docker} /></h3>
-                    <span className="rounded-md bg-white/5 px-2 py-0.5 text-[11px] text-slate-400">
-                      {containers.length}
-                    </span>
-                  </div>
-
-                  {!currentMetrics?.dockerAvailable ? (
-                    <div className="rounded-2xl border border-dashed border-white/10 bg-slate-950/50 py-10 text-center">
-                      <Box className="mx-auto mb-2 h-8 w-8 text-slate-500" />
-                      <p className="text-xs text-slate-400">{t.dockerNotInstalled}</p>
-                    </div>
-                  ) : containers.length === 0 ? (
-                    <p className="py-10 text-center text-xs text-slate-400">{t.noContainers}</p>
-                  ) : (
-                    <div className="space-y-2.5">
-                      {containers.map((c) => {
-                        const isRunning = c.state === 'running';
-                        return (
-                          <div
-                            key={c.id}
-                            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-slate-950/60 p-3.5 text-xs"
-                          >
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span
-                                  className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                                    isRunning ? 'bg-emerald-400' : 'bg-slate-500'
-                                  }`}
-                                />
-                                <span className="font-mono text-sm font-bold text-white">{c.name}</span>
-                                <span
-                                  className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
-                                    isRunning
-                                      ? 'bg-emerald-500/15 text-emerald-300'
-                                      : 'bg-slate-700/60 text-slate-300'
-                                  }`}
-                                >
-                                  {isRunning ? t.running : t.stopped}
-                                </span>
-                                <span className="font-mono text-[11px] text-slate-500">
-                                  {c.id.slice(0, 12)}
-                                </span>
-                              </div>
-                              <div className="mt-1 flex flex-wrap items-center gap-3 ps-4 text-[11px] text-slate-400">
-                                <span>
-                                  {t.containerImage}:{' '}
-                                  <strong className="font-mono text-cyan-200">{c.image}</strong>
-                                </span>
-                                <span>{c.status}</span>
-                                {c.ports && (
-                                  <span className="font-mono text-indigo-300">{c.ports}</span>
-                                )}
-                              </div>
-                            </div>
-
-                            <div className="flex shrink-0 items-center gap-1.5">
-                              {!isRunning && (
-                                <button
-                                  disabled={busyAction !== null}
-                                  onClick={() => handleDockerAction(c.id, 'start')}
-                                  className="flex items-center gap-1 rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300 transition hover:bg-emerald-500/25 disabled:opacity-50"
-                                >
-                                  <Play className="h-3 w-3" />
-                                  {t.start}
-                                </button>
-                              )}
-                              <button
-                                disabled={busyAction !== null}
-                                onClick={() => handleDockerAction(c.id, 'restart')}
-                                className="flex items-center gap-1 rounded-lg border border-cyan-400/25 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-medium text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-50"
-                              >
-                                <RotateCw
-                                  className={`h-3 w-3 ${
-                                    busyAction === `dkr:${c.id}:restart` ? 'animate-spin' : ''
-                                  }`}
-                                />
-                                {t.restart}
-                              </button>
-                              {isRunning && (
-                                <button
-                                  disabled={busyAction !== null}
-                                  onClick={() => handleDockerAction(c.id, 'stop')}
-                                  className="flex items-center gap-1 rounded-lg border border-rose-400/25 bg-rose-500/10 px-2.5 py-1 text-[11px] font-medium text-rose-200 transition hover:bg-rose-500/25 disabled:opacity-50"
-                                >
-                                  <Square className="h-3 w-3" />
-                                  {t.stop}
-                                </button>
-                              )}
-                              {isRunning && (
-                                <button
-                                  onClick={() => handleOpenDockerShell({ id: c.id, name: c.name })}
-                                  className="flex items-center gap-1 rounded-lg border border-indigo-400/30 bg-indigo-500/15 px-2.5 py-1 text-[11px] font-semibold text-indigo-200 transition hover:bg-indigo-500/30"
-                                >
-                                  <Terminal className="h-3 w-3" />
-                                  {getPtyStrings(settings.language).shellBtn}
-                                </button>
-                              )}
-                              <button
-                                onClick={() => handleOpenLogs('docker', c.id, c.name)}
-                                className="flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-slate-300 transition hover:bg-white/15 hover:text-white"
-                              >
-                                <Terminal className="h-3 w-3" />
-                                {t.logs}
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
+              {activeTab === 'docker' && selectedServer && (
+                <DockerPanel
+                  serverId={selectedServer.id}
+                  dockerAvailable={!!currentMetrics?.dockerAvailable}
+                  containers={containers}
+                  lang={lang}
+                  busyAction={busyAction}
+                  helpTip={<HelpTip text={h.docker} />}
+                  onContainerAction={handleDockerAction}
+                  onOpenShell={handleOpenDockerShell}
+                  onOpenLogs={handleOpenLogs}
+                  onRefreshMetrics={refreshSelectedMetrics}
+                  pushToast={pushToast}
+                />
               )}
 
               {/* TAB 4: SYSTEMD SERVICES */}

@@ -270,6 +270,78 @@ export namespace main {
 	        this.ports = source["ports"];
 	    }
 	}
+	export class DockerImage {
+	    id: string;
+	    shortId: string;
+	    repository: string;
+	    tag: string;
+	    size: string;
+	    createdSince: string;
+	    inUse: boolean;
+	    dangling: boolean;
+	    containers: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new DockerImage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.shortId = source["shortId"];
+	        this.repository = source["repository"];
+	        this.tag = source["tag"];
+	        this.size = source["size"];
+	        this.createdSince = source["createdSince"];
+	        this.inUse = source["inUse"];
+	        this.dangling = source["dangling"];
+	        this.containers = source["containers"];
+	    }
+	}
+	export class DockerImagesResult {
+	    success: boolean;
+	    images: DockerImage[];
+	    containerStacks: Record<string, string>;
+	    totalCount: number;
+	    inUseCount: number;
+	    unusedCount: number;
+	    danglingCount: number;
+	    error: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DockerImagesResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.success = source["success"];
+	        this.images = this.convertValues(source["images"], DockerImage);
+	        this.containerStacks = source["containerStacks"];
+	        this.totalCount = source["totalCount"];
+	        this.inUseCount = source["inUseCount"];
+	        this.unusedCount = source["unusedCount"];
+	        this.danglingCount = source["danglingCount"];
+	        this.error = source["error"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class FileContentResult {
 	    success: boolean;
 	    path: string;
