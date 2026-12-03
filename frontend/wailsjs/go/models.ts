@@ -440,6 +440,88 @@ export namespace main {
 		    return a;
 		}
 	}
+	export class DomainSiteInfo {
+	    domain: string;
+	    configName: string;
+	    configPath: string;
+	    enabled: boolean;
+	    proxyPass: string;
+	    upstreamPort: number;
+	    hasSsl: boolean;
+	    sslIssuer: string;
+	    sslExpiresAt: string;
+	    sslDaysLeft: number;
+	    sslStatus: string;
+	    autoRenew: boolean;
+	    renewalConfPath: string;
+	    webSocket: boolean;
+	    forceHttps: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new DomainSiteInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.domain = source["domain"];
+	        this.configName = source["configName"];
+	        this.configPath = source["configPath"];
+	        this.enabled = source["enabled"];
+	        this.proxyPass = source["proxyPass"];
+	        this.upstreamPort = source["upstreamPort"];
+	        this.hasSsl = source["hasSsl"];
+	        this.sslIssuer = source["sslIssuer"];
+	        this.sslExpiresAt = source["sslExpiresAt"];
+	        this.sslDaysLeft = source["sslDaysLeft"];
+	        this.sslStatus = source["sslStatus"];
+	        this.autoRenew = source["autoRenew"];
+	        this.renewalConfPath = source["renewalConfPath"];
+	        this.webSocket = source["webSocket"];
+	        this.forceHttps = source["forceHttps"];
+	    }
+	}
+	export class DomainsOverviewResult {
+	    success: boolean;
+	    nginxInstalled: boolean;
+	    nginxRunning: boolean;
+	    certbotInstalled: boolean;
+	    certbotTimerActive: boolean;
+	    domains: DomainSiteInfo[];
+	    error: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DomainsOverviewResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.success = source["success"];
+	        this.nginxInstalled = source["nginxInstalled"];
+	        this.nginxRunning = source["nginxRunning"];
+	        this.certbotInstalled = source["certbotInstalled"];
+	        this.certbotTimerActive = source["certbotTimerActive"];
+	        this.domains = this.convertValues(source["domains"], DomainSiteInfo);
+	        this.error = source["error"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class FileContentResult {
 	    success: boolean;
 	    path: string;

@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  Globe,
   Maximize2,
   Minimize2,
   WrapText,
@@ -99,6 +100,8 @@ const PtyTerminal = lazy(() => import('./PtyTerminal'));
 import { getPtyStrings } from './ptyI18n';
 import SftpManager from './SftpManager';
 import DockerPanel from './DockerPanel';
+import DomainsPanel from './DomainsPanel';
+import { getDomainsStrings } from './domainsI18n';
 import { getAlertStrings } from './alertI18n';
 import { getSftpStrings } from './sftpI18n';
 import type { SettingsTab } from './SettingsModal';
@@ -166,7 +169,7 @@ interface ConfirmDialogState {
   onConfirm: () => void;
 }
 
-type ServerTab = 'overview' | 'history' | 'security' | 'processes' | 'docker' | 'services' | 'network' | 'files' | 'terminal';
+type ServerTab = 'overview' | 'history' | 'security' | 'processes' | 'docker' | 'domains' | 'services' | 'network' | 'files' | 'terminal';
 
 const MAX_HISTORY = 30;
 const DOT = '\u2022';
@@ -382,6 +385,7 @@ export default function App() {
   const [testingConn, setTestingConn] = useState(false);
   const [testResult, setTestResult] = useState<main.ActionResult | null>(null);
   const [trustingHostKey, setTrustingHostKey] = useState(false);
+  const [domainPrefill, setDomainPrefill] = useState<{ port: number; name: string } | null>(null);
 
   const [supportModalOpen, setSupportModalOpen] = useState(false);
   const [selectedWalletId, setSelectedWalletId] = useState(DONATION_WALLETS[0].id);
@@ -1087,6 +1091,7 @@ export default function App() {
     { id: 'security', label: getSecurityCronStrings(settings.language).tabLabel, icon: <ShieldCheck className="h-3.5 w-3.5" /> },
     { id: 'processes', label: t.tabProcesses, icon: <ListTree className="h-3.5 w-3.5" />, badge: processes.length },
     { id: 'docker', label: t.tabDocker, icon: <Box className="h-3.5 w-3.5" />, badge: containers.length },
+    { id: 'domains', label: getDomainsStrings(settings.language).tabLabel, icon: <Globe className="h-3.5 w-3.5" /> },
     {
       id: 'services',
       label: t.tabServices,
@@ -2011,7 +2016,23 @@ export default function App() {
                   onContainerAction={handleDockerAction}
                   onOpenShell={handleOpenDockerShell}
                   onOpenLogs={handleOpenLogs}
+                  onAttachDomain={(port, name) => {
+                    setDomainPrefill({ port, name });
+                    setActiveTab('domains');
+                  }}
                   onRefreshMetrics={refreshSelectedMetrics}
+                  pushToast={pushToast}
+                />
+              )}
+
+              {activeTab === 'domains' && selectedServer && (
+                <DomainsPanel
+                  serverId={selectedServer.id}
+                  lang={lang}
+                  containers={containers}
+                  prefillPort={domainPrefill?.port ?? null}
+                  prefillName={domainPrefill?.name ?? null}
+                  onConsumePrefill={() => setDomainPrefill(null)}
                   pushToast={pushToast}
                 />
               )}

@@ -9,6 +9,7 @@ export type ServerTabId =
   | 'security'
   | 'processes'
   | 'docker'
+  | 'domains'
   | 'services'
   | 'network'
   | 'files'
