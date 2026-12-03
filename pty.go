@@ -317,6 +317,32 @@ func (a *App) closeAllPTY() {
 	}
 }
 
+func (a *App) closeServerPTYs(serverID string) {
+	if serverID == "" {
+		return
+	}
+	a.ptyMu.Lock()
+	list := make([]*ptySession, 0)
+	for id, ps := range a.ptySessions {
+		if ps != nil && ps.serverID == serverID {
+			list = append(list, ps)
+			delete(a.ptySessions, id)
+		}
+	}
+	a.ptyMu.Unlock()
+
+	for _, ps := range list {
+		ps.mu.Lock()
+		ps.closed = true
+		if ps.stdin != nil {
+			_ = ps.stdin.Close()
+		}
+		if ps.session != nil {
+			_ = ps.session.Close()
+		}
+		ps.mu.Unlock()
+	}
+}
 func (ps *ptySession) demoPrompt() string {
 	if ps.containerID != "" {
 		short := ps.containerID

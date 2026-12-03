@@ -185,7 +185,9 @@ func (a *App) invalidateSFTP(serverID string, badClient *sftp.Client, dropSSH bo
 	sftpPoolMu.Lock()
 	if entry, ok := sftpPool[serverID]; ok {
 		if badClient == nil || entry.sftpClient == badClient {
-			_ = entry.sftpClient.Close()
+			if entry.sftpClient != nil {
+				_ = entry.sftpClient.Close()
+			}
 			sshToClose = entry.sshClient
 			delete(sftpPool, serverID)
 		}

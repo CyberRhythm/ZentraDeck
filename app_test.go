@@ -130,3 +130,78 @@ func TestKnownHostsRemoveAndReplace(t *testing.T) {
 		t.Fatalf("expected app known_hosts to override stale user known_hosts, got: %v", err)
 	}
 }
+
+func TestCleanupServerRuntimeResources(t *testing.T) {
+	canceledA := false
+	canceledB := false
+
+	app := &App{
+		activeTerm: map[string]*activeTermRun{
+			"srv-a": {cancel: func() { canceledA = true }},
+			"srv-b": {cancel: func() { canceledB = true }},
+		},
+		ptySessions: map[string]*ptySession{
+			"pty-a1": {id: "pty-a1", serverID: "srv-a"},
+			"pty-a2": {id: "pty-a2", serverID: "srv-a"},
+			"pty-b1": {id: "pty-b1", serverID: "srv-b"},
+		},
+		alertStates: map[string]*serverAlertState{
+			"srv-a": {},
+			"srv-b": {},
+		},
+	}
+
+	sftpPoolMu.Lock()
+	sftpPool["srv-a"] = &cachedSFTP{}
+	sftpPool["srv-b"] = &cachedSFTP{}
+	sftpPoolMu.Unlock()
+	defer func() {
+		sftpPoolMu.Lock()
+		delete(sftpPool, "srv-a")
+		delete(sftpPool, "srv-b")
+		sftpPoolMu.Unlock()
+	}()
+
+	app.cleanupServerRuntime("srv-a")
+
+	if !canceledA {
+		t.Fatalf("expected quick command for srv-a to be canceled")
+	}
+	if canceledB {
+		t.Fatalf("expected quick command for srv-b to remain active")
+	}
+	if _, exists := app.activeTerm["srv-a"]; exists {
+		t.Fatalf("expected activeTerm entry for srv-a to be deleted")
+	}
+	if _, exists := app.activeTerm["srv-b"]; !exists {
+		t.Fatalf("expected activeTerm entry for srv-b to remain")
+	}
+
+	if _, exists := app.ptySessions["pty-a1"]; exists {
+		t.Fatalf("expected pty-a1 to be removed")
+	}
+	if _, exists := app.ptySessions["pty-a2"]; exists {
+		t.Fatalf("expected pty-a2 to be removed")
+	}
+	if psB, exists := app.ptySessions["pty-b1"]; !exists || psB.closed {
+		t.Fatalf("expected pty-b1 for srv-b to remain open")
+	}
+
+	sftpPoolMu.Lock()
+	_, hasSftpA := sftpPool["srv-a"]
+	_, hasSftpB := sftpPool["srv-b"]
+	sftpPoolMu.Unlock()
+	if hasSftpA {
+		t.Fatalf("expected SFTP cache for srv-a to be removed")
+	}
+	if !hasSftpB {
+		t.Fatalf("expected SFTP cache for srv-b to remain")
+	}
+
+	if _, exists := app.alertStates["srv-a"]; exists {
+		t.Fatalf("expected alert state for srv-a to be deleted")
+	}
+	if _, exists := app.alertStates["srv-b"]; !exists {
+		t.Fatalf("expected alert state for srv-b to remain")
+	}
+}
