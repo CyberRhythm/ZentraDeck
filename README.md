@@ -4,7 +4,7 @@
 
 # ZentraDeck
 
-**Ultra-light, zero-telemetry Linux server command center over plain SSH — 4 Live-Switchable UI Architectures, 10 Live SSH Terminal Themes, Exclusive `.zdvault` Encrypted Backup & Transfer, Multi-Server Broadcast & Snippets Vault, Security & SSL Audit, Visual Cron & Timers, Forensic History Reports, Interactive PTY Terminal, and Atomic SFTP Editor in a <15 MB Go core.**
+**Ultra-light, zero-telemetry Linux server command center over plain SSH — Complete Docker Command Center & 1-Click App Store, Compose YAML Editor, Standalone Domains / Nginx Proxy & SSL Manager, 4 Live-Switchable UI Architectures, 10 Live SSH Terminal Themes, Exclusive `.zdvault` Encrypted Backup & Transfer, Multi-Server Broadcast & Snippets Vault, Security & SSL Audit, Visual Cron & Timers, Forensic History Reports, Interactive PTY Terminal, and Atomic SFTP Editor in a <15 MB Go core.**
 
 [![Latest Release](https://img.shields.io/github/v/release/CyberRhythm/ZentraDeck?style=for-the-badge&color=06B6D4&label=Download)](https://github.com/CyberRhythm/ZentraDeck/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-34D399?style=for-the-badge)](LICENSE)
@@ -65,7 +65,7 @@ Managing a fleet of Linux VPS boxes shouldn't force you to pick between two extr
 1. **Installing heavy background monitoring agents** on 512 MB / 1 GB cloud instances, opening extra firewall ports, and maintaining another Docker stack just to check server health.
 2. **Running 400+ MB Electron SSH apps** that bundle an entire Chromium runtime, require cloud accounts, and lock SFTP, Snippets, UI themes, or backups behind a monthly subscription.
 
-**ZentraDeck** is a native desktop command center written in **Go + Wails + React** that talks to your servers strictly over standard SSH & SFTP. Point it at any Ubuntu, Debian, AlmaLinux, Rocky, CentOS, Fedora, Arch, or AWS EC2 server — you get **4 distinct live-switchable UI architectures**, **10 live SSH terminal themes**, **exclusive offline `.zdvault` encrypted server backup & transfer**, live fleet telemetry, **Multi-Server Broadcast & Snippets Vault**, **1-Click Security & SSL Auditing**, **Visual Cron & Systemd Timers**, **Server History & Forensic Reports**, a full **Interactive PTY Terminal & Docker Shell**, an **Atomic SFTP File Manager & Quick Editor**, **System Tray alerts**, Docker/Systemd controls, a sortable Task Manager, and open-port inspection in seconds.
+**ZentraDeck** is a native desktop command center written in **Go + Wails + React** that talks to your servers strictly over standard SSH & SFTP. Point it at any Ubuntu, Debian, AlmaLinux, Rocky, CentOS, Fedora, Arch, or AWS EC2 server — you get a **Complete Docker Command Center** (Image Manager, 1-Click App Store & Compose YAML Editor), a standalone **Domains, Nginx Reverse Proxy & SSL Manager**, **4 distinct live-switchable UI architectures**, **10 live SSH terminal themes**, **exclusive offline `.zdvault` encrypted server backup & transfer**, live fleet telemetry, **Multi-Server Broadcast & Snippets Vault**, **1-Click Security & SSL Auditing**, **Visual Cron & Systemd Timers**, **Server History & Forensic Reports**, a full **Interactive PTY Terminal & Docker Shell**, an **Atomic SFTP File Manager & Quick Editor**, **System Tray alerts**, Systemd controls, a sortable Task Manager, and open-port inspection in seconds.
 
 > **Honest footprint note:** ZentraDeck enforces Go runtime memory limits (`GOGC=25`, `GOMEMLIMIT=14 MiB`), automatic OS working-set trimming on Windows (`EmptyWorkingSet`) including immediately after `Argon2id` key derivation, **`React.lazy` code-splitting** for UI shells, setup wizard, and heavy modules, lean offline assets, and **`WebviewGpuIsDisabled: true`** on Windows — keeping the **Go core process under ~15 MB RAM** with zero bundled Chromium per app.
 
@@ -82,6 +82,8 @@ Every tool has trade-offs. ZentraDeck is built for **fast, zero-agent desktop op
 | **Zero Server Agent / No Extra Ports** | ✅ Pure SSH & SFTP | ✅ Pure SSH | ❌ Agent required | ❌ Daemon + Web Port |
 | **Desktop Footprint** | **<15 MB Go core** + lean OS WebView | ~300–600 MB (bundled Chromium) | Browser + Server RAM | Browser + Server RAM |
 | **4 Distinct UI Architectures + 10 Terminal Themes** | ✅ Live-switchable (free) | ⚠️ Colors only / paid | ❌ Fixed | ❌ Fixed |
+| **Docker Image Manager, 1-Click App Store & Compose Editor** | ✅ 18 apps + validated YAML (free) | ❌ | ❌ | ⚠️ Separate plugin |
+| **Nginx Reverse Proxy & Let's Encrypt SSL Manager** | ✅ `nginx -t` rollback + per-domain Auto-Renew | ❌ | ❌ | ❌ |
 | **Offline Encrypted `.zdvault` Backup & Transfer** | ✅ Selective + Argon2id / GCM | ⚠️ Cloud sync / paid | ❌ | ❌ |
 | **Multi-Server Broadcast & Snippets Vault** | ✅ 23 built-in + custom (free) | ⚠️ Often paywalled (Termius) | ❌ | ❌ |
 | **Security & SSL Audit + Visual Cron/Timers** | ✅ 1-click SSH audit & Cron UI | ❌ | ⚠️ Separate plugins | ⚠️ Partial |
@@ -159,18 +161,29 @@ Edit remote `.env`, `nginx.conf`, or `docker-compose.yml` files safely over SSH 
 ### 11. OS Keychain Vault (`AES-256-GCM`), SSH TOFU & One-Click Privacy Mode
 - **OS Keychain + AES-256-GCM:** Credentials are encrypted locally with a 256-bit master key stored in your **OS Keychain** (Windows Credential Manager, macOS Keychain, or Linux Secret Service).
 - **Strict Write-Only Secrets:** Passwords, SSH private keys, and proxy credentials are **never sent back to the frontend UI** — even DevTools cannot inspect saved secrets.
-- **SSH Host Key Verification (`known_hosts` + TOFU):** Pins host keys on first connection and immediately blocks mismatched keys with the SHA-256 fingerprint to prevent MITM attacks.
+- **SSH Host Key Verification (`known_hosts` + TOFU):** Pins host keys on first connection, immediately blocks mismatched keys with a clean localized SHA-256 fingerprint warning to prevent MITM attacks, and offers one-click host key replacement for intentionally rebuilt servers.
 - **One-Click Privacy Mode:** Mask all IP addresses and usernames across the entire UI (including export selectors) instantly for screenshots or screen shares.
 
-### 12. Fleet Overview, Task Manager, Docker, Upgraded Logs Modal & Ports
+### 12. Complete Docker Command Center, Image Manager & 1-Click App Store
+Manage containers, images, and Compose stacks without leaving ZentraDeck:
+- **Categorized Containers & Image Manager:** Auto-classifies containers by workload and Compose stack, inspects exact image usage (`In Use / Unused / Dangling`), and provides one-click **Pull**, **Prune**, and safe container/image removal (`-f` / `-v`) with live CLI previews.
+- **1-Click Docker App Store:** Deploy 18 curated self-hosted apps (Nginx Proxy Manager, Caddy, Traefik, PostgreSQL, Redis, MariaDB, MongoDB, Uptime Kuma, Dozzle, Grafana, Portainer, n8n, Gitea, Vaultwarden, FileBrowser, Memos, AdGuard Home, WireGuard Easy) directly into `/opt/zentradeck-stacks/<name>`.
+- **Compose YAML Editor & Pull & Recreate:** Syntax-highlighted YAML editor with automatic `.zentra.bak` backup, `docker compose config -q` validation (auto-revert on error), 1-click **Pull & Recreate**, and an automatic **1-Click Docker Engine Installer**.
+
+### 13. Standalone Domains, Nginx Proxy & SSL Manager
+Dedicated top-level **Domains & SSL** tab across all 4 UI architectures:
+- **Safe Reverse Proxy Manager:** Create, toggle, and delete Nginx sites with mandatory `nginx -t` validation and automatic rollback before reload, WebSocket support, and a direct **Attach Domain** shortcut from Docker containers.
+- **SSL Expiry Countdown & Per-Domain Auto-Renew:** Color-coded expiration countdowns for every Let's Encrypt certificate, 1-click **Issue / Renew SSL** via Certbot, per-domain **Auto-Renew** switches (`/etc/letsencrypt/renewal/<domain>.conf`), and a 1-click Nginx + Certbot installer.
+
+### 14. Fleet Overview, Task Manager, Systemd, Upgraded Logs Modal & Ports
 - **Fleet Overview & Health Score (0–100):** Monitor online/offline status, latency, uptime, Docker counts, firewall status, and live CPU/RAM/Network/Storage charts across your entire fleet.
 - **Sortable Live Task Manager:** Pulls and merges top CPU and top RAM processes with localized Linux process descriptions; sort live by CPU %, RAM %, PID, or Command, with `SIGTERM` / `SIGKILL` controls in Pro Mode (PID 1 protected).
-- **Docker, Systemd & Upgraded Logs Modal:** Start, stop, restart, launch container shells, and inspect `docker logs` / `journalctl` output in an upgraded modal with **Auto Line-Wrap**, **Copy All**, **Fullscreen Expansion**, and clean **LTR formatting**.
+- **Systemd & Upgraded Logs Modal:** Start, stop, restart, and inspect `docker logs` / `journalctl` output in an upgraded modal with **Auto Line-Wrap**, **Copy All**, **Fullscreen Expansion**, and clean **LTR formatting**.
 - **Open Ports & Firewall Inspector:** Inspect listening TCP/UDP ports (`ss -tulnp`), bound processes, and **UFW / firewalld** status.
 - **Simple Mode & Pro Mode (Both Free):** Toggle cleanly between everyday essentials and deep operator controls with zero paywalls.
 
-### 13. 100% Complete Localization Across 11 Languages (+ Persian RTL)
-Every module — including all 4 UI architectures, Setup Wizard, `.zdvault` Backup & Transfer, Broadcast & Snippets, Security & Cron, History & Exported Reports, Alerts, Interactive PTY, SFTP/Editor, and Linux process/service tooltips — is **100% translated** across all 11 languages, including full **Persian (`فارسی`) RTL** with offline-bundled **Vazirmatn** (zero external CDN requests):
+### 15. 100% Complete Localization Across 11 Languages (+ Persian RTL)
+Every module — including all 4 UI architectures, Setup Wizard, Docker Command Center & 18-app Store, Compose Editor, Domains & SSL, `.zdvault` Backup & Transfer, Broadcast & Snippets, Security & Cron, History & Exported Reports, Alerts, Interactive PTY, SFTP/Editor, and Linux process/service tooltips — is **100% translated** across all 11 languages, including full **Persian (`فارسی`) RTL** with offline-bundled **Vazirmatn** (zero external CDN requests):
 
 | Language | Native Name | Code | Layout |
 | :--- | :--- | :---: | :---: |
@@ -186,20 +199,8 @@ Every module — including all 4 UI architectures, Setup Wizard, `.zdvault` Back
 | **Korean** | 한국어 | `ko` | LTR |
 | **Indonesian** | Bahasa Indonesia | `id` | LTR |
 
-### 14. Interactive Live Demo Sandbox
-Explore 3 simulated Linux nodes (`Web`, `Database`, `Edge Gateway`) offline with zero credentials — switch live between all 4 UI architectures and 10 terminal themes, test Docker/Systemd actions, edit SFTP files, run commands, and trigger **Simulate Outage** to see alerts in action.
-
-
-### 15. Complete Docker Command Center & 1-Click App Store
-Manage containers, images, and Compose stacks without leaving ZentraDeck:
-- **Categorized Containers & Image Manager:** Auto-classifies containers by workload and Compose stack, inspects exact image usage (`In Use / Unused / Dangling`), and provides one-click **Pull**, **Prune**, and safe container/image removal with CLI previews.
-- **1-Click Docker App Store:** Deploy 18 curated self-hosted apps (Nginx Proxy Manager, Caddy, Traefik, PostgreSQL, Redis, MariaDB, MongoDB, Uptime Kuma, Dozzle, Grafana, Portainer, n8n, Gitea, Vaultwarden, FileBrowser, Memos, AdGuard Home, WireGuard Easy) directly into `/opt/zentradeck-stacks/<name>`.
-- **Compose YAML Editor & Pull & Recreate:** Syntax-highlighted YAML editor with automatic `.zentra.bak` backup, `docker compose config -q` validation (auto-revert on error), 1-click **Pull & Recreate**, and an automatic **1-Click Docker Engine Installer**.
-
-### 16. Standalone Domains, Nginx Proxy & SSL Manager
-Dedicated top-level **Domains & SSL** tab across all 4 UI shells:
-- **Safe Reverse Proxy Manager:** Create, toggle, and delete Nginx sites with mandatory `nginx -t` validation and automatic rollback before reload, plus WebSocket support and a direct **Attach Domain** shortcut from Docker containers.
-- **SSL Expiry Countdown & Per-Domain Auto-Renew:** Color-coded expiration countdowns for every Let's Encrypt certificate, 1-click **Issue / Renew SSL** via Certbot, per-domain **Auto-Renew** switches (`/etc/letsencrypt/renewal/<domain>.conf`), and a 1-click Nginx + Certbot installer.
+### 16. Interactive Live Demo Sandbox
+Explore 3 simulated Linux nodes (`Web`, `Database`, `Edge Gateway`) offline with zero credentials — switch live between all 4 UI architectures and 10 terminal themes, test the 1-Click Docker App Store, Compose YAML Editor, Domains & SSL manager, Systemd actions, and SFTP editor, run commands, and trigger **Simulate Outage** to see alerts in action.
 
 ---
 
@@ -220,7 +221,7 @@ Planned highlights for upcoming releases include:
 ### Automated Pre-Release Security & Zero-Telemetry Gate
 Every GitHub Actions release must pass the **`Pre-Release Security & Zero-Telemetry Audit`** job before any binary is built or published:
 - **Zero-Telemetry Static Check:** Fails the build if any forbidden outbound HTTP client (`net/http`, `fetch`, `axios`, `XMLHttpRequest`, `WebSocket`, `sendBeacon`) or dangerous DOM sink (`eval`, `innerHTML`, `dangerouslySetInnerHTML`) exists in source code.
-- **Vulnerability Scanning:** Runs `go vet`, **`govulncheck`** (on the latest patched stable Go toolchain), and **`npm audit --omit=dev --audit-level=high`**.
+- **Vulnerability Scanning & Tests:** Runs `go vet`, **`go test`**, **`govulncheck`** (on the latest patched stable Go toolchain), and **`npm audit --omit=dev --audit-level=high`**.
 - **Cryptographic Integrity:** Generates **`SHA256SUMS.txt`** for every release artifact.
 - **Hardened Local Storage & Vault Exports:** Enforces `0600` / `0700` file permissions on encrypted credentials, `.zdvault` binary exports (domain-bound `HMAC-SHA256` + `Argon2id` + `AES-256-GCM` with authenticated header AAD), SSH known hosts, SFTP backups, snippets, and exported reports, while Windows toast notifications invoke the explicit `System32` PowerShell binary with XML-escaped, Base64-encoded payloads.
 
@@ -235,13 +236,13 @@ Every metric poll runs a single read-only shell block over your encrypted SSH se
 - Memory, Disk & Network: `/proc/meminfo`, `df -kP`, `/proc/net/dev`
 - Operations & Security: `ps`, `systemctl`, `ss -tulnp`, `ufw` / `firewall-cmd`, `openssl` (for local SSL audit), `sar` / `journalctl` (on-demand history), and `docker ps -a` (only if `docker` exists)
 
-Active actions (`systemctl`, `docker`, `kill`, `reboot`, PTY, SFTP, Broadcast, Cron) only run when you explicitly trigger them, and destructive actions always require confirmation.
+Active actions (`systemctl`, `docker`, `docker compose`, `nginx`, `certbot`, `kill`, `reboot`, PTY, SFTP, Broadcast, Cron) only run when you explicitly trigger them, and destructive actions always require confirmation.
 
 ---
 
 ## Downloads
 
-All **17 versioned release packages + `SHA256SUMS.txt`** are audited and built automatically via GitHub Actions on every release:
+All **16 versioned release packages + `SHA256SUMS.txt`** are audited and built automatically via GitHub Actions on every release:
 
 | Platform | Architectures | Packages |
 | :--- | :--- | :--- |
