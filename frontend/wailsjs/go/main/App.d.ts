@@ -14,13 +14,19 @@ export function ClosePTY(arg1:string):Promise<void>;
 
 export function ControlDocker(arg1:string,arg2:string,arg3:string):Promise<main.ActionResult>;
 
+export function ControlDockerStack(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<main.ActionResult>;
+
 export function ControlService(arg1:string,arg2:string,arg3:string):Promise<main.ActionResult>;
 
 export function DeleteCronJob(arg1:string,arg2:number):Promise<main.ActionResult>;
 
+export function DeleteDockerStack(arg1:string,arg2:string,arg3:boolean,arg4:boolean):Promise<main.ActionResult>;
+
 export function DeleteServer(arg1:string):Promise<void>;
 
 export function DeleteSnippet(arg1:string):Promise<main.ActionResult>;
+
+export function DeployDockerStack(arg1:string,arg2:string,arg3:string):Promise<main.DockerDeployResult>;
 
 export function EnableSysstat(arg1:string):Promise<main.ActionResult>;
 
@@ -60,7 +66,11 @@ export function ImportServersEncrypted(arg1:string):Promise<main.ImportSummary>;
 
 export function ImportServersFromFile(arg1:string,arg2:string):Promise<main.ImportSummary>;
 
+export function InstallDockerEngine(arg1:string):Promise<main.ActionResult>;
+
 export function KillProcess(arg1:string,arg2:number,arg3:boolean):Promise<main.ActionResult>;
+
+export function ListDockerStacks(arg1:string):Promise<main.DockerStacksResult>;
 
 export function PickVaultExportPath():Promise<string>;
 
@@ -71,6 +81,8 @@ export function PruneDockerImages(arg1:string,arg2:boolean):Promise<main.ActionR
 export function PullDockerImage(arg1:string,arg2:string):Promise<main.ActionResult>;
 
 export function QuitApp():Promise<void>;
+
+export function ReadDockerStackFile(arg1:string,arg2:string):Promise<main.DockerStackFileResult>;
 
 export function RebootServer(arg1:string):Promise<main.ActionResult>;
 
@@ -111,6 +123,8 @@ export function SFTPUploadFile(arg1:string,arg2:string):Promise<main.ActionResul
 export function SFTPWriteFile(arg1:string,arg2:string,arg3:string):Promise<main.ActionResult>;
 
 export function SaveCronJob(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string):Promise<main.ActionResult>;
+
+export function SaveDockerStackFile(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<main.ActionResult>;
 
 export function SaveHistoryReport(arg1:string,arg2:string,arg3:string,arg4:string):Promise<main.SaveReportResult>;
 
