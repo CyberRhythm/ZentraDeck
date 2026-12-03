@@ -87,6 +87,7 @@ import {
   UpdateTraySummary,
   SaveSettings,
   SelectKeyFile,
+  AcceptNewHostKey,
   TestConnection,
   ToggleDemoOutage,
 } from '../wailsjs/go/main/App';
@@ -115,7 +116,7 @@ import { getSecurityCronStrings } from './securityCronI18n';
 const BroadcastSnippetsModal = lazy(() => import('./BroadcastSnippetsModal'));
 import { getBroadcastStrings } from './broadcastI18n';
 import { describeProcess, describeService, describeTerminalCommand, getLogsModalStrings } from './linuxKnowledge';
-import { explainConnectionError, getErrorTechLabel } from './errorExplain';
+import { explainConnectionError, getErrorTechLabel, isHostKeyMismatchError, getHostKeyResetStrings } from './errorExplain';
 import { HELP_TOOLTIPS } from './helpTooltips';
 import { DONATION_WALLETS } from './wallets';
 
@@ -379,6 +380,7 @@ export default function App() {
   const [serverForm, setServerForm] = useState<main.ServerConfig>(emptyServerForm);
   const [testingConn, setTestingConn] = useState(false);
   const [testResult, setTestResult] = useState<main.ActionResult | null>(null);
+  const [trustingHostKey, setTrustingHostKey] = useState(false);
 
   const [supportModalOpen, setSupportModalOpen] = useState(false);
   const [selectedWalletId, setSelectedWalletId] = useState(DONATION_WALLETS[0].id);
@@ -683,6 +685,41 @@ export default function App() {
       setTestResult(main.ActionResult.createFrom({ success: false, message: String(err) }));
     } finally {
       setTestingConn(false);
+    }
+  };
+
+  const handleTrustHostKeyInModal = async () => {
+    setTrustingHostKey(true);
+    try {
+      const res = await AcceptNewHostKey(main.ServerConfig.createFrom(serverForm));
+      if (!res.success) {
+        setTestResult(res);
+        return;
+      }
+      pushToast('success', getHostKeyResetStrings(lang).trustedToast);
+      await handleTestConnection();
+    } catch (err) {
+      setTestResult(main.ActionResult.createFrom({ success: false, message: String(err) }));
+    } finally {
+      setTrustingHostKey(false);
+    }
+  };
+
+  const handleTrustSelectedHostKey = async () => {
+    if (!selectedServer || selectedServer.isDemo) return;
+    setTrustingHostKey(true);
+    try {
+      const res = await AcceptNewHostKey(main.ServerConfig.createFrom(selectedServer));
+      if (!res.success) {
+        pushToast('error', res.message);
+        return;
+      }
+      pushToast('success', getHostKeyResetStrings(lang).trustedToast);
+      await refreshSelectedMetrics();
+    } catch (err) {
+      pushToast('error', String(err));
+    } finally {
+      setTrustingHostKey(false);
     }
   };
 
@@ -1318,6 +1355,20 @@ export default function App() {
                         <div className="rounded-xl border border-rose-400/25 bg-slate-950/70 p-3.5">
                           <p className="text-sm font-semibold text-rose-200">{fe.title}</p>
                           <p className="mt-1 text-xs leading-relaxed text-slate-300">{fe.hint}</p>
+                          {isHostKeyMismatchError(currentMetrics.error) && !selectedServer.isDemo && (() => {
+                            const hks = getHostKeyResetStrings(lang);
+                            return (
+                              <button
+                                type="button"
+                                disabled={trustingHostKey}
+                                onClick={handleTrustSelectedHostKey}
+                                className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/20 px-3.5 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/30 disabled:opacity-50"
+                              >
+                                <RefreshCw className={`h-3.5 w-3.5 ${trustingHostKey ? 'animate-spin' : ''}`} />
+                                {trustingHostKey ? hks.trusting : hks.trustBtn}
+                              </button>
+                            );
+                          })()}
                         </div>
                         <details className="rounded-xl border border-white/10 bg-slate-950/50 px-3.5 py-2 text-xs">
                           <summary className="cursor-pointer select-none text-[11px] font-medium text-slate-400 hover:text-slate-200">
@@ -3457,22 +3508,46 @@ export default function App() {
                 );
               })()}
 
-              {testResult && (
-                <div
-                  className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs ${
-                    testResult.success
-                      ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-200'
-                      : 'border-rose-400/30 bg-rose-500/15 text-rose-200'
-                  }`}
-                >
-                  {testResult.success ? (
-                    <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  ) : (
-                    <XCircle className="h-4 w-4 shrink-0" />
-                  )}
-                  <span className="truncate">{testResult.message}</span>
-                </div>
-              )}
+              {testResult && (() => {
+                const isHostKeyErr = !testResult.success && isHostKeyMismatchError(testResult.message);
+                const hks = getHostKeyResetStrings(lang);
+                return (
+                  <div
+                    className={`rounded-xl border px-3.5 py-2.5 text-xs ${
+                      testResult.success
+                        ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-200'
+                        : 'border-rose-400/30 bg-rose-500/15 text-rose-200'
+                    }`}
+                  >
+                    <div className="flex items-start gap-2">
+                      {testResult.success ? (
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                      ) : (
+                        <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                      )}
+                      <span
+                        dir="ltr"
+                        className="min-w-0 flex-1 break-words whitespace-pre-wrap text-left leading-relaxed"
+                      >
+                        {testResult.message}
+                      </span>
+                    </div>
+                    {isHostKeyErr && (
+                      <div className="mt-2.5 flex justify-end">
+                        <button
+                          type="button"
+                          disabled={trustingHostKey || testingConn}
+                          onClick={handleTrustHostKeyInModal}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/30 disabled:opacity-50"
+                        >
+                          <RefreshCw className={`h-3.5 w-3.5 ${trustingHostKey ? 'animate-spin' : ''}`} />
+                          {trustingHostKey ? hks.trusting : hks.trustBtn}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="mt-6 flex items-center justify-between gap-2">
