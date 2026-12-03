@@ -3,7 +3,10 @@ import {
   AlertTriangle,
   Box,
   Download,
+  FileCode,
   HardDrive,
+  LayoutGrid,
+  Sparkles,
   Layers,
   Play,
   RefreshCw,
@@ -17,6 +20,7 @@ import {
 } from 'lucide-react';
 import {
   GetDockerImages,
+  InstallDockerEngine,
   PruneDockerImages,
   PullDockerImage,
   RemoveDockerContainer,
@@ -31,6 +35,9 @@ import {
   DockerCategoryId,
   getDockerStrings,
 } from './dockerI18n';
+import { getDockerComposeStrings } from './dockerComposeI18n';
+import DockerAppStoreTab from './DockerAppStoreTab';
+import DockerComposeTab from './DockerComposeTab';
 
 interface DockerPanelProps {
   serverId: string;
@@ -82,8 +89,11 @@ const DockerPanel: React.FC<DockerPanelProps> = ({
 }) => {
   const t = translations[lang] || translations.en;
   const ds = getDockerStrings(lang);
+  const cs = getDockerComposeStrings(lang);
 
-  const [subTab, setSubTab] = useState<'containers' | 'images'>('containers');
+  const [subTab, setSubTab] = useState<'containers' | 'appstore' | 'stacks' | 'images'>('containers');
+  const [installingDocker, setInstallingDocker] = useState(false);
+  const [stacksRefreshToken, setStacksRefreshToken] = useState(0);
 
   // Container filtering & grouping
   const [containerSearch, setContainerSearch] = useState('');
@@ -451,6 +461,30 @@ const DockerPanel: React.FC<DockerPanelProps> = ({
             </button>
             <button
               type="button"
+              onClick={() => setSubTab('appstore')}
+              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                subTab === 'appstore'
+                  ? 'bg-gradient-to-r from-indigo-500 to-cyan-500 text-white shadow'
+                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span>{cs.subtabAppStore}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab('stacks')}
+              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                subTab === 'stacks'
+                  ? 'bg-gradient-to-r from-indigo-500 to-cyan-500 text-white shadow'
+                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
+              }`}
+            >
+              <FileCode className="h-3.5 w-3.5" />
+              <span>{cs.subtabStacks}</span>
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 setSubTab('images');
                 if (!imagesResult && !loadingImages) {
@@ -474,10 +508,66 @@ const DockerPanel: React.FC<DockerPanelProps> = ({
       </div>
 
       {!dockerAvailable ? (
-        <div className="rounded-2xl border border-dashed border-white/10 bg-slate-950/50 py-10 text-center">
-          <Box className="mx-auto mb-2 h-8 w-8 text-slate-500" />
-          <p className="text-xs text-slate-400">{t.dockerNotInstalled}</p>
+        <div className="rounded-2xl border border-dashed border-white/15 bg-slate-950/50 px-6 py-10 text-center">
+          <Box className="mx-auto mb-3 h-9 w-9 text-cyan-400/80" />
+          <h4 className="text-sm font-bold text-white">{cs.installDockerTitle}</h4>
+          <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-400">
+            {cs.installDockerDesc}
+          </p>
+          <div
+            dir="ltr"
+            className="mx-auto mt-3 max-w-lg rounded-xl border border-white/10 bg-black/40 px-3 py-2 font-mono text-[11px] text-amber-200"
+          >
+            curl -fsSL https://get.docker.com | sh &amp;&amp; systemctl enable --now docker
+          </div>
+          <button
+            type="button"
+            disabled={installingDocker}
+            onClick={async () => {
+              setInstallingDocker(true);
+              try {
+                const res = await InstallDockerEngine(serverId);
+                if (res.success) {
+                  pushToast('success', res.message);
+                  await onRefreshMetrics();
+                } else {
+                  pushToast('error', res.message);
+                }
+              } catch (err) {
+                pushToast('error', String(err));
+              } finally {
+                setInstallingDocker(false);
+              }
+            }}
+            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 px-5 py-2 text-xs font-semibold text-white shadow-lg transition hover:brightness-110 disabled:opacity-50"
+          >
+            <Sparkles className={`h-3.5 w-3.5 ${installingDocker ? 'animate-spin' : ''}`} />
+            {installingDocker ? cs.installingDocker : cs.installDockerBtn}
+          </button>
         </div>
+      ) : subTab === 'appstore' ? (
+        <DockerAppStoreTab
+          serverId={serverId}
+          lang={lang}
+          onDeployed={async () => {
+            setStacksRefreshToken((n) => n + 1);
+            await onRefreshMetrics();
+            await loadImages();
+            setSubTab('stacks');
+          }}
+          pushToast={pushToast}
+        />
+      ) : subTab === 'stacks' ? (
+        <DockerComposeTab
+          serverId={serverId}
+          lang={lang}
+          refreshToken={stacksRefreshToken}
+          onStacksChanged={async () => {
+            await onRefreshMetrics();
+            await loadImages();
+          }}
+          pushToast={pushToast}
+        />
       ) : subTab === 'containers' ? (
         /* ==================== CONTAINERS SUB-TAB ==================== */
         containers.length === 0 ? (

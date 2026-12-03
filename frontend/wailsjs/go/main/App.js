@@ -26,6 +26,10 @@ export function ControlDocker(arg1, arg2, arg3) {
   return window['go']['main']['App']['ControlDocker'](arg1, arg2, arg3);
 }
 
+export function ControlDockerStack(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['ControlDockerStack'](arg1, arg2, arg3, arg4);
+}
+
 export function ControlService(arg1, arg2, arg3) {
   return window['go']['main']['App']['ControlService'](arg1, arg2, arg3);
 }
@@ -34,12 +38,20 @@ export function DeleteCronJob(arg1, arg2) {
   return window['go']['main']['App']['DeleteCronJob'](arg1, arg2);
 }
 
+export function DeleteDockerStack(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['DeleteDockerStack'](arg1, arg2, arg3, arg4);
+}
+
 export function DeleteServer(arg1) {
   return window['go']['main']['App']['DeleteServer'](arg1);
 }
 
 export function DeleteSnippet(arg1) {
   return window['go']['main']['App']['DeleteSnippet'](arg1);
+}
+
+export function DeployDockerStack(arg1, arg2, arg3) {
+  return window['go']['main']['App']['DeployDockerStack'](arg1, arg2, arg3);
 }
 
 export function EnableSysstat(arg1) {
@@ -118,8 +130,16 @@ export function ImportServersFromFile(arg1, arg2) {
   return window['go']['main']['App']['ImportServersFromFile'](arg1, arg2);
 }
 
+export function InstallDockerEngine(arg1) {
+  return window['go']['main']['App']['InstallDockerEngine'](arg1);
+}
+
 export function KillProcess(arg1, arg2, arg3) {
   return window['go']['main']['App']['KillProcess'](arg1, arg2, arg3);
+}
+
+export function ListDockerStacks(arg1) {
+  return window['go']['main']['App']['ListDockerStacks'](arg1);
 }
 
 export function PickVaultExportPath() {
@@ -140,6 +160,10 @@ export function PullDockerImage(arg1, arg2) {
 
 export function QuitApp() {
   return window['go']['main']['App']['QuitApp']();
+}
+
+export function ReadDockerStackFile(arg1, arg2) {
+  return window['go']['main']['App']['ReadDockerStackFile'](arg1, arg2);
 }
 
 export function RebootServer(arg1) {
@@ -220,6 +244,10 @@ export function SFTPWriteFile(arg1, arg2, arg3) {
 
 export function SaveCronJob(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['main']['App']['SaveCronJob'](arg1, arg2, arg3, arg4, arg5);
+}
+
+export function SaveDockerStackFile(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['SaveDockerStackFile'](arg1, arg2, arg3, arg4);
 }
 
 export function SaveHistoryReport(arg1, arg2, arg3, arg4) {
