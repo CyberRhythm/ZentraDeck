@@ -1,3 +1,4 @@
+import { APP_VERSION, APP_VERSION_NUM } from './version';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -2516,7 +2517,7 @@ export default function App() {
   );
 
   const shellProps: Omit<AppShellProps, 'children'> = {
-    appVersion: 'v0.5.0',
+    appVersion: APP_VERSION,
     isRtl,
     isPro,
     demoMode,
@@ -2607,7 +2608,7 @@ export default function App() {
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-base font-bold tracking-tight text-white">ZentraDeck</span>
-                <button type="button" onClick={() => BrowserOpenURL('https://github.com/CyberRhythm/ZentraDeck/releases')} title="View releases on GitHub" className="cursor-pointer transition hover:border-cyan-400/50 hover:text-cyan-300 rounded-md border border-cyan-400/25 bg-cyan-400/10 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-300">v0.5.0</button>
+                <button type="button" onClick={() => BrowserOpenURL('https://github.com/CyberRhythm/ZentraDeck/releases')} title="View releases on GitHub" className="cursor-pointer transition hover:border-cyan-400/50 hover:text-cyan-300 rounded-md border border-cyan-400/25 bg-cyan-400/10 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-300">{APP_VERSION}</button>
               </div>
               <p className="text-[11px] text-slate-400">{t.openSourceFree}</p>
             </div>
@@ -3809,7 +3810,7 @@ export default function App() {
         initialTab={settingsTab}
         settings={settings}
         servers={servers}
-        appVersion="v0.5.0"
+        appVersion={APP_VERSION}
         simpleLabel={t.simpleMode}
         proLabel={t.proMode}
         onClose={() => setSettingsModalOpen(false)}
@@ -3865,7 +3866,7 @@ export default function App() {
       {/* FIRST-RUN 3-STEP WELCOME WIZARD */}
       {settingsLoaded && !settings.onboardingDone && (
         <Suspense fallback={null}><WelcomeOnboarding
-          appVersion="0.5.0"
+          appVersion={APP_VERSION_NUM}
           language={settings.language}
           uiTheme={settings.uiTheme || 'bento'}
           terminalTheme={settings.terminalTheme || 'zentra-dark'}
