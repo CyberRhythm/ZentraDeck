@@ -26,6 +26,7 @@ import {
 import { main } from '../wailsjs/go/models';
 import { LanguageCode } from './i18n';
 import { getDomainsStrings } from './domainsI18n';
+import ModalPortal from './ModalPortal';
 
 interface DomainsPanelProps {
   serverId: string;
@@ -136,7 +137,7 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
     try {
       const res = await CreateNginxProxy(serverId, formDomain.trim(), portNum, formWs, formForceHttps);
       if (res.success) {
-        pushToast('success', res.message);
+        pushToast('success', ds.toastProxySaved.replace('{domain}', formDomain.trim()));
         setCreateOpen(false);
         setFormDomain('');
         await loadOverview();
@@ -155,7 +156,7 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
     try {
       const res = await ToggleNginxSite(serverId, d.configName || d.domain, !d.enabled);
       if (res.success) {
-        pushToast('success', res.message);
+        pushToast('success', (!d.enabled ? ds.toastSiteEnabled : ds.toastSiteDisabled).replace('{domain}', d.domain));
         await loadOverview();
       } else {
         pushToast('error', res.message);
@@ -172,7 +173,7 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
     try {
       const res = await SetDomainAutoRenew(serverId, d.domain, !d.autoRenew);
       if (res.success) {
-        pushToast('success', res.message);
+        pushToast('success', (!d.autoRenew ? ds.toastAutoRenewOn : ds.toastAutoRenewOff).replace('{domain}', d.domain));
         await loadOverview();
       } else {
         pushToast('error', res.message);
@@ -191,7 +192,7 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
     try {
       const res = await IssueOrRenewSSL(serverId, sslTarget.domain, sslEmail.trim(), sslForce);
       if (res.success) {
-        pushToast('success', res.message);
+        pushToast('success', ds.toastSslReady.replace('{domain}', sslTarget.domain));
         setSslTarget(null);
         await loadOverview();
       } else {
@@ -210,7 +211,7 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
     try {
       const res = await DeleteNginxSite(serverId, deleteTarget.configName || deleteTarget.domain);
       if (res.success) {
-        pushToast('success', res.message);
+        pushToast('success', ds.toastSiteDeleted.replace('{domain}', deleteTarget.domain));
         setDeleteTarget(null);
         await loadOverview();
       } else {
@@ -385,7 +386,7 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
               try {
                 const res = await InstallNginxCertbot(serverId);
                 if (res.success) {
-                  pushToast('success', res.message);
+                  pushToast('success', ds.toastStackInstalled);
                   await loadOverview();
                 } else {
                   pushToast('error', res.message);
@@ -547,7 +548,7 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
 
       {/* ==================== CREATE REVERSE PROXY MODAL ==================== */}
       {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+        <ModalPortal lang={lang} onBackdropClick={() => !savingProxy && setCreateOpen(false)}>
           <form
             onSubmit={handleCreateProxy}
             className="w-full max-w-lg rounded-2xl border border-white/15 bg-slate-900 p-5 shadow-2xl"
@@ -657,12 +658,12 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
               </button>
             </div>
           </form>
-        </div>
+        </ModalPortal>
       )}
 
       {/* ==================== ISSUE / RENEW SSL MODAL ==================== */}
       {sslTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+        <ModalPortal lang={lang} onBackdropClick={() => !issuingSsl && setSslTarget(null)}>
           <form
             onSubmit={handleRunCertbot}
             className="w-full max-w-lg rounded-2xl border border-white/15 bg-slate-900 p-5 shadow-2xl"
@@ -735,12 +736,12 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
               </button>
             </div>
           </form>
-        </div>
+        </ModalPortal>
       )}
 
       {/* ==================== DELETE SITE MODAL ==================== */}
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+        <ModalPortal lang={lang} onBackdropClick={() => busyDomain === null && setDeleteTarget(null)}>
           <div className="w-full max-w-md rounded-2xl border border-white/15 bg-slate-900 p-5 shadow-2xl">
             <div className="flex items-center justify-between">
               <h4 className="flex items-center gap-2 text-sm font-bold text-white">
@@ -780,7 +781,7 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
               </button>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </div>
   );
