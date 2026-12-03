@@ -983,10 +983,27 @@ func (a *App) DeleteServer(id string) error {
 	err := a.saveServersLocked()
 	a.mu.Unlock()
 
+	a.cleanupServerRuntime(id)
+
 	if err == nil && foundDeleted && !stillUsed && normalizeHostInput(deletedHost) != "" {
 		_ = removeKnownHostEntry(deletedHost, deletedPort)
 	}
 	return err
+}
+
+// cleanupServerRuntime tears down all live sessions and runtime state for a server
+// without holding a.mu so lock ordering across termMu, ptyMu, sftpPoolMu, and alertMu stays deadlock-free.
+func (a *App) cleanupServerRuntime(serverID string) {
+	if serverID == "" {
+		return
+	}
+	_ = a.CancelQuickCommand(serverID)
+	a.closeServerPTYs(serverID)
+	a.invalidateSFTP(serverID, nil, false)
+
+	a.alertMu.Lock()
+	delete(a.alertStates, serverID)
+	a.alertMu.Unlock()
 }
 
 func (a *App) ImportSSHConfig() (int, error) {
