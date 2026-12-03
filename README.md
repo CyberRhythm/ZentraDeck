@@ -189,6 +189,18 @@ Every module — including all 4 UI architectures, Setup Wizard, `.zdvault` Back
 ### 14. Interactive Live Demo Sandbox
 Explore 3 simulated Linux nodes (`Web`, `Database`, `Edge Gateway`) offline with zero credentials — switch live between all 4 UI architectures and 10 terminal themes, test Docker/Systemd actions, edit SFTP files, run commands, and trigger **Simulate Outage** to see alerts in action.
 
+
+### 15. Complete Docker Command Center & 1-Click App Store
+Manage containers, images, and Compose stacks without leaving ZentraDeck:
+- **Categorized Containers & Image Manager:** Auto-classifies containers by workload and Compose stack, inspects exact image usage (`In Use / Unused / Dangling`), and provides one-click **Pull**, **Prune**, and safe container/image removal with CLI previews.
+- **1-Click Docker App Store:** Deploy 18 curated self-hosted apps (Nginx Proxy Manager, Caddy, Traefik, PostgreSQL, Redis, MariaDB, MongoDB, Uptime Kuma, Dozzle, Grafana, Portainer, n8n, Gitea, Vaultwarden, FileBrowser, Memos, AdGuard Home, WireGuard Easy) directly into `/opt/zentradeck-stacks/<name>`.
+- **Compose YAML Editor & Pull & Recreate:** Syntax-highlighted YAML editor with automatic `.zentra.bak` backup, `docker compose config -q` validation (auto-revert on error), 1-click **Pull & Recreate**, and an automatic **1-Click Docker Engine Installer**.
+
+### 16. Standalone Domains, Nginx Proxy & SSL Manager
+Dedicated top-level **Domains & SSL** tab across all 4 UI shells:
+- **Safe Reverse Proxy Manager:** Create, toggle, and delete Nginx sites with mandatory `nginx -t` validation and automatic rollback before reload, plus WebSocket support and a direct **Attach Domain** shortcut from Docker containers.
+- **SSL Expiry Countdown & Per-Domain Auto-Renew:** Color-coded expiration countdowns for every Let's Encrypt certificate, 1-click **Issue / Renew SSL** via Certbot, per-domain **Auto-Renew** switches (`/etc/letsencrypt/renewal/<domain>.conf`), and a 1-click Nginx + Certbot installer.
+
 ---
 
 ## Active Development & Roadmap
