@@ -34,12 +34,20 @@ export function ControlService(arg1, arg2, arg3) {
   return window['go']['main']['App']['ControlService'](arg1, arg2, arg3);
 }
 
+export function CreateNginxProxy(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['main']['App']['CreateNginxProxy'](arg1, arg2, arg3, arg4, arg5);
+}
+
 export function DeleteCronJob(arg1, arg2) {
   return window['go']['main']['App']['DeleteCronJob'](arg1, arg2);
 }
 
 export function DeleteDockerStack(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['DeleteDockerStack'](arg1, arg2, arg3, arg4);
+}
+
+export function DeleteNginxSite(arg1, arg2) {
+  return window['go']['main']['App']['DeleteNginxSite'](arg1, arg2);
 }
 
 export function DeleteServer(arg1) {
@@ -80,6 +88,10 @@ export function GetDockerImages(arg1) {
 
 export function GetDockerLogs(arg1, arg2) {
   return window['go']['main']['App']['GetDockerLogs'](arg1, arg2);
+}
+
+export function GetDomainsOverview(arg1) {
+  return window['go']['main']['App']['GetDomainsOverview'](arg1);
 }
 
 export function GetReportExportInfo() {
@@ -132,6 +144,14 @@ export function ImportServersFromFile(arg1, arg2) {
 
 export function InstallDockerEngine(arg1) {
   return window['go']['main']['App']['InstallDockerEngine'](arg1);
+}
+
+export function InstallNginxCertbot(arg1) {
+  return window['go']['main']['App']['InstallNginxCertbot'](arg1);
+}
+
+export function IssueOrRenewSSL(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['IssueOrRenewSSL'](arg1, arg2, arg3, arg4);
 }
 
 export function KillProcess(arg1, arg2, arg3) {
@@ -282,6 +302,10 @@ export function SendTestNotification() {
   return window['go']['main']['App']['SendTestNotification']();
 }
 
+export function SetDomainAutoRenew(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SetDomainAutoRenew'](arg1, arg2, arg3);
+}
+
 export function StartPTY(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['StartPTY'](arg1, arg2, arg3, arg4);
 }
@@ -300,6 +324,10 @@ export function ToggleCronJob(arg1, arg2, arg3) {
 
 export function ToggleDemoOutage(arg1) {
   return window['go']['main']['App']['ToggleDemoOutage'](arg1);
+}
+
+export function ToggleNginxSite(arg1, arg2, arg3) {
+  return window['go']['main']['App']['ToggleNginxSite'](arg1, arg2, arg3);
 }
 
 export function UpdateTraySummary(arg1, arg2) {

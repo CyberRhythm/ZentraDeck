@@ -4,6 +4,7 @@ import {
   Box,
   Download,
   FileCode,
+  Globe,
   HardDrive,
   LayoutGrid,
   Sparkles,
@@ -38,6 +39,8 @@ import {
 import { getDockerComposeStrings } from './dockerComposeI18n';
 import DockerAppStoreTab from './DockerAppStoreTab';
 import DockerComposeTab from './DockerComposeTab';
+import { extractFirstHostPort } from './DomainsPanel';
+import { getDomainsStrings } from './domainsI18n';
 
 interface DockerPanelProps {
   serverId: string;
@@ -49,6 +52,7 @@ interface DockerPanelProps {
   onContainerAction: (containerId: string, action: 'start' | 'stop' | 'restart') => void;
   onOpenShell: (target: PtyContainerTarget) => void;
   onOpenLogs: (kind: 'docker', id: string, name: string) => void;
+  onAttachDomain?: (port: number, containerName: string) => void;
   onRefreshMetrics: () => Promise<void>;
   pushToast: (type: 'success' | 'error', msg: string) => void;
 }
@@ -84,6 +88,7 @@ const DockerPanel: React.FC<DockerPanelProps> = ({
   onContainerAction,
   onOpenShell,
   onOpenLogs,
+  onAttachDomain,
   onRefreshMetrics,
   pushToast,
 }) => {
@@ -406,6 +411,19 @@ const DockerPanel: React.FC<DockerPanelProps> = ({
               {getPtyStrings(lang).shellBtn}
             </button>
           )}
+          {onAttachDomain && (() => {
+            const hostPort = extractFirstHostPort(c.ports);
+            if (!hostPort) return null;
+            return (
+              <button
+                onClick={() => onAttachDomain(hostPort, c.name)}
+                className="flex items-center gap-1 rounded-lg border border-sky-400/30 bg-sky-500/15 px-2.5 py-1 text-[11px] font-medium text-sky-200 transition hover:bg-sky-500/30"
+              >
+                <Globe className="h-3 w-3" />
+                {getDomainsStrings(lang).attachDomainBtn}
+              </button>
+            );
+          })()}
           <button
             onClick={() => onOpenLogs('docker', c.id, c.name)}
             className="flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-slate-300 transition hover:bg-white/15 hover:text-white"

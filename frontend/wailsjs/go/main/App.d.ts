@@ -18,9 +18,13 @@ export function ControlDockerStack(arg1:string,arg2:string,arg3:string,arg4:bool
 
 export function ControlService(arg1:string,arg2:string,arg3:string):Promise<main.ActionResult>;
 
+export function CreateNginxProxy(arg1:string,arg2:string,arg3:number,arg4:boolean,arg5:boolean):Promise<main.ActionResult>;
+
 export function DeleteCronJob(arg1:string,arg2:number):Promise<main.ActionResult>;
 
 export function DeleteDockerStack(arg1:string,arg2:string,arg3:boolean,arg4:boolean):Promise<main.ActionResult>;
+
+export function DeleteNginxSite(arg1:string,arg2:string):Promise<main.ActionResult>;
 
 export function DeleteServer(arg1:string):Promise<void>;
 
@@ -41,6 +45,8 @@ export function GetDemoServers():Promise<Array<main.ServerConfig>>;
 export function GetDockerImages(arg1:string):Promise<main.DockerImagesResult>;
 
 export function GetDockerLogs(arg1:string,arg2:string):Promise<string>;
+
+export function GetDomainsOverview(arg1:string):Promise<main.DomainsOverviewResult>;
 
 export function GetReportExportInfo():Promise<main.ReportExportInfo>;
 
@@ -67,6 +73,10 @@ export function ImportServersEncrypted(arg1:string):Promise<main.ImportSummary>;
 export function ImportServersFromFile(arg1:string,arg2:string):Promise<main.ImportSummary>;
 
 export function InstallDockerEngine(arg1:string):Promise<main.ActionResult>;
+
+export function InstallNginxCertbot(arg1:string):Promise<main.ActionResult>;
+
+export function IssueOrRenewSSL(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<main.ActionResult>;
 
 export function KillProcess(arg1:string,arg2:number,arg3:boolean):Promise<main.ActionResult>;
 
@@ -142,6 +152,8 @@ export function SelectReportDir():Promise<string>;
 
 export function SendTestNotification():Promise<main.ActionResult>;
 
+export function SetDomainAutoRenew(arg1:string,arg2:string,arg3:boolean):Promise<main.ActionResult>;
+
 export function StartPTY(arg1:string,arg2:string,arg3:number,arg4:number):Promise<main.PTYStartResult>;
 
 export function StartQuickCommand(arg1:string,arg2:string,arg3:string):Promise<main.ActionResult>;
@@ -151,6 +163,8 @@ export function TestConnection(arg1:main.ServerConfig):Promise<main.ActionResult
 export function ToggleCronJob(arg1:string,arg2:number,arg3:boolean):Promise<main.ActionResult>;
 
 export function ToggleDemoOutage(arg1:string):Promise<boolean>;
+
+export function ToggleNginxSite(arg1:string,arg2:string,arg3:boolean):Promise<main.ActionResult>;
 
 export function UpdateTraySummary(arg1:number,arg2:number):Promise<void>;
 
