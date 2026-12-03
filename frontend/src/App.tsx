@@ -3772,11 +3772,12 @@ export default function App() {
       /></Suspense>)}
 
       {/* TOASTS */}
-      <div className="pointer-events-none fixed bottom-4 right-4 z-50 space-y-2">
+      {createPortal(
+        <div dir={lang === 'fa' ? 'rtl' : 'ltr'} className="pointer-events-none fixed bottom-4 right-4 z-[200000] flex max-w-md flex-col items-end gap-2">
         {toasts.map((item) => (
           <div
             key={item.id}
-            className={`pointer-events-auto flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium shadow-2xl backdrop-blur-xl ${
+            className={`pointer-events-auto flex max-w-md items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium leading-relaxed shadow-2xl backdrop-blur-xl ${
               item.type === 'success'
                 ? 'border-emerald-400/30 bg-emerald-950/90 text-emerald-200'
                 : item.type === 'error'
@@ -3794,7 +3795,9 @@ export default function App() {
             <span>{item.text}</span>
           </div>
         ))}
-      </div>
+        </div>,
+        document.body
+      )}
       </div>
     </div>
 

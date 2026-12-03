@@ -352,15 +352,18 @@ export default function AtelierShell({
           </div>
 
           <div className="space-y-2 border-t border-[#d6d1c6] p-3">
-            {demoMode && (
-              <button
-                type="button"
-                onClick={onToggleDemoMode}
-                className="w-full cursor-pointer rounded-lg border border-amber-700/30 bg-amber-600/12 px-3 py-1.5 text-[11px] font-semibold text-[#92400e]"
-              >
-                {labels.demo}
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={onToggleDemoMode}
+              className={`flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11px] font-semibold transition ${
+                demoMode
+                  ? 'border-amber-700/35 bg-amber-600/15 text-[#92400e] hover:bg-amber-600/20'
+                  : 'border-[#d6d1c6] bg-[#faf8f4] text-[#44403c] hover:border-[#0f766e]/50 hover:text-[#0f766e]'
+              }`}
+            >
+              <span className={`h-2 w-2 rounded-full ${demoMode ? 'bg-amber-500' : 'bg-[#0f766e]'}`} />
+              <span>{labels.demo}</span>
+            </button>
             <div className="flex items-center gap-2">
               <button
                 type="button"

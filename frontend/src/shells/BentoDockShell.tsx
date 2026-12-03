@@ -334,18 +334,21 @@ export default function BentoDockShell({
                   })}
                 </div>
 
-                {demoMode && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onToggleDemoMode();
-                      setSwitcherOpen(false);
-                    }}
-                    className="mt-2 w-full cursor-pointer rounded-full border border-amber-400/30 bg-amber-500/15 py-1.5 text-[11px] font-semibold text-amber-200"
-                  >
-                    {labels.demo}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    onToggleDemoMode();
+                    setSwitcherOpen(false);
+                  }}
+                  className={`mt-2 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border py-1.5 text-[11px] font-semibold transition ${
+                    demoMode
+                      ? 'border-amber-400/35 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                      : 'border-white/15 bg-white/5 text-zinc-200 hover:border-cyan-400/40 hover:text-cyan-200'
+                  }`}
+                >
+                  <span className={`h-2 w-2 rounded-full ${demoMode ? 'bg-amber-400' : 'bg-cyan-400'}`} />
+                  <span>{labels.demo}</span>
+                </button>
               </div>
             )}
           </div>
@@ -353,6 +356,18 @@ export default function BentoDockShell({
 
         {/* Right: Circular Icon Pills & Mode Toggle */}
         <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={onToggleDemoMode}
+            className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold transition ${
+              demoMode
+                ? 'border-amber-400/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                : 'border-white/10 bg-[#161820] text-zinc-300 hover:border-cyan-400/40 hover:text-cyan-200'
+            }`}
+          >
+            <span className={`h-2 w-2 rounded-full ${demoMode ? 'bg-amber-400' : 'bg-cyan-400'}`} />
+            <span>{labels.demo}</span>
+          </button>
           <div className="hidden items-center rounded-full border border-white/10 bg-[#161820] p-1 sm:flex">
             <button
               type="button"

@@ -496,15 +496,18 @@ export default function CockpitShell({
             NODES {onlineTotal}/{servers.length}
           </span>
           <span>PTY {activePtyCount}</span>
-          {demoMode && (
-            <button
-              type="button"
-              onClick={onToggleDemoMode}
-              className="cursor-pointer bg-amber-500/20 px-1.5 text-amber-300"
-            >
-              DEMO MODE
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={onToggleDemoMode}
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded px-2 py-0.5 font-semibold transition ${
+              demoMode
+                ? 'bg-amber-500/20 text-amber-300 hover:bg-amber-500/30'
+                : 'border border-white/10 bg-white/5 text-zinc-300 hover:border-amber-400/40 hover:text-amber-300'
+            }`}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${demoMode ? 'bg-amber-400' : 'bg-cyan-400'}`} />
+            <span>{labels.demo}</span>
+          </button>
         </div>
         <div className="flex items-center gap-4">
           {currentMetrics?.online && (
