@@ -561,6 +561,192 @@ func getOrCreateVaultKey(dir string) ([]byte, error) {
 	return key, nil
 }
 
+var errHostKeyCaptured = errors.New("host key captured")
+
+// normalizeHostInput trims whitespace and removes surrounding brackets from IPv6 literals.
+func normalizeHostInput(host string) string {
+	h := strings.TrimSpace(host)
+	if strings.HasPrefix(h, "[") && strings.HasSuffix(h, "]") && strings.Contains(h, ":") {
+		h = strings.TrimSpace(h[1 : len(h)-1])
+	}
+	return h
+}
+
+// normalizeKnownHostTarget returns the canonical OpenSSH known_hosts address for host + port.
+func normalizeKnownHostTarget(host string, port int) string {
+	h := normalizeHostInput(host)
+	if port <= 0 {
+		port = 22
+	}
+	return knownhosts.Normalize(net.JoinHostPort(h, strconv.Itoa(port)))
+}
+
+func removeKnownHostEntryFromFile(path, host string, port int) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+
+	target := normalizeKnownHostTarget(host, port)
+	if target == "" {
+		return nil
+	}
+
+	lines := strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n")
+	out := make([]string, 0, len(lines))
+	changed := false
+
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			out = append(out, line)
+			continue
+		}
+
+		fields := strings.Fields(trimmed)
+		if len(fields) < 3 {
+			out = append(out, line)
+			continue
+		}
+
+		hostIdx := 0
+		if strings.HasPrefix(fields[0], "@") {
+			if len(fields) < 4 {
+				out = append(out, line)
+				continue
+			}
+			hostIdx = 1
+		}
+
+		patterns := strings.Split(fields[hostIdx], ",")
+		kept := make([]string, 0, len(patterns))
+		lineChanged := false
+		for _, pat := range patterns {
+			p := strings.TrimSpace(pat)
+			if p == "" {
+				continue
+			}
+			if strings.EqualFold(p, target) || strings.EqualFold(knownhosts.Normalize(p), target) {
+				lineChanged = true
+				continue
+			}
+			kept = append(kept, p)
+		}
+
+		if !lineChanged {
+			out = append(out, line)
+			continue
+		}
+
+		changed = true
+		if len(kept) == 0 {
+			continue
+		}
+		fields[hostIdx] = strings.Join(kept, ",")
+		out = append(out, strings.Join(fields, " "))
+	}
+
+	if !changed {
+		return nil
+	}
+
+	content := strings.TrimRight(strings.Join(out, "\n"), "\n")
+	if content != "" {
+		content += "\n"
+	}
+	return os.WriteFile(path, []byte(content), 0600)
+}
+
+func removeKnownHostEntry(host string, port int) error {
+	knownHostsMu.Lock()
+	defer knownHostsMu.Unlock()
+
+	dir, err := getVaultDir()
+	if err != nil {
+		return err
+	}
+	return removeKnownHostEntryFromFile(filepath.Join(dir, "known_hosts"), host, port)
+}
+
+func replaceKnownHostKeyInFile(path, host string, port int, key ssh.PublicKey) error {
+	if err := removeKnownHostEntryFromFile(path, host, port); err != nil {
+		return err
+	}
+	target := normalizeKnownHostTarget(host, port)
+	line := knownhosts.Line([]string{target}, key)
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
+	if err != nil {
+		return fmt.Errorf("cannot save host key to known_hosts: %w", err)
+	}
+	defer f.Close()
+	if _, err := f.WriteString(line + "\n"); err != nil {
+		return fmt.Errorf("cannot write host key to known_hosts: %w", err)
+	}
+	return nil
+}
+
+func verifyOrTrustHostKeyWithFiles(appKnownHosts, userKnownHosts, hostname string, remote net.Addr, key ssh.PublicKey) error {
+	if _, err := os.Stat(appKnownHosts); os.IsNotExist(err) {
+		if err := os.WriteFile(appKnownHosts, []byte{}, 0600); err != nil {
+			return fmt.Errorf("cannot initialize known_hosts: %w", err)
+		}
+	}
+
+	// 1. Check ZentraDeck's own known_hosts first so updated keys take precedence over stale ~/.ssh/known_hosts entries.
+	appCB, err := knownhosts.New(appKnownHosts)
+	if err != nil {
+		return fmt.Errorf("failed to parse known_hosts: %w", err)
+	}
+	err = appCB(hostname, remote, key)
+	if err == nil {
+		return nil
+	}
+
+	var keyErr *knownhosts.KeyError
+	if errors.As(err, &keyErr) && len(keyErr.Want) > 0 {
+		fp := ssh.FingerprintSHA256(key)
+		return fmt.Errorf(
+			"SSH host key mismatch for %s (possible MITM attack or rebuilt server). Received %s (%s). If you intentionally reinstalled this server, remove its old entry from %s",
+			knownhosts.Normalize(hostname), key.Type(), fp, appKnownHosts,
+		)
+	}
+
+	// 2. If not present in ZentraDeck's known_hosts, optionally check the user's ~/.ssh/known_hosts.
+	if userKnownHosts != "" {
+		if info, statErr := os.Stat(userKnownHosts); statErr == nil && !info.IsDir() {
+			if userCB, parseErr := knownhosts.New(userKnownHosts); parseErr == nil {
+				uErr := userCB(hostname, remote, key)
+				if uErr == nil {
+					return nil
+				}
+				var userKeyErr *knownhosts.KeyError
+				if errors.As(uErr, &userKeyErr) && len(userKeyErr.Want) > 0 {
+					fp := ssh.FingerprintSHA256(key)
+					return fmt.Errorf(
+						"SSH host key mismatch for %s (possible MITM attack or rebuilt server). Received %s (%s). If you intentionally reinstalled this server, remove its old entry from %s",
+						knownhosts.Normalize(hostname), key.Type(), fp, userKnownHosts,
+					)
+				}
+			}
+		}
+	}
+
+	// 3. TOFU (Trust On First Use): record host key for future verification.
+	line := knownhosts.Line([]string{knownhosts.Normalize(hostname)}, key)
+	f, openErr := os.OpenFile(appKnownHosts, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
+	if openErr != nil {
+		return fmt.Errorf("cannot save host key to known_hosts: %w", openErr)
+	}
+	defer f.Close()
+	if _, writeErr := f.WriteString(line + "\n"); writeErr != nil {
+		return fmt.Errorf("cannot write host key to known_hosts: %w", writeErr)
+	}
+	return nil
+}
+
 func verifyOrTrustHostKey(hostname string, remote net.Addr, key ssh.PublicKey) error {
 	knownHostsMu.Lock()
 	defer knownHostsMu.Unlock()
@@ -570,60 +756,11 @@ func verifyOrTrustHostKey(hostname string, remote net.Addr, key ssh.PublicKey) e
 		return fmt.Errorf("cannot locate known_hosts directory: %w", err)
 	}
 	appKnownHosts := filepath.Join(dir, "known_hosts")
-	if _, err := os.Stat(appKnownHosts); os.IsNotExist(err) {
-		if err := os.WriteFile(appKnownHosts, []byte{}, 0600); err != nil {
-			return fmt.Errorf("cannot initialize known_hosts: %w", err)
-		}
-	}
-
-	files := []string{appKnownHosts}
+	userKH := ""
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		userKH := filepath.Join(home, ".ssh", "known_hosts")
-		if info, err := os.Stat(userKH); err == nil && !info.IsDir() {
-			if _, parseErr := knownhosts.New(userKH); parseErr == nil {
-				files = append(files, userKH)
-			}
-		}
+		userKH = filepath.Join(home, ".ssh", "known_hosts")
 	}
-
-	cb, err := knownhosts.New(files...)
-	if err != nil {
-		return fmt.Errorf("failed to parse known_hosts: %w", err)
-	}
-
-	err = cb(hostname, remote, key)
-	if err == nil {
-		return nil
-	}
-
-	var keyErr *knownhosts.KeyError
-	if errors.As(err, &keyErr) {
-		if len(keyErr.Want) > 0 {
-			conflictFile := appKnownHosts
-			if keyErr.Want[0].Filename != "" {
-				conflictFile = keyErr.Want[0].Filename
-			}
-			fp := ssh.FingerprintSHA256(key)
-			return fmt.Errorf(
-				"SSH host key mismatch for %s (possible MITM attack or rebuilt server). Received %s (%s). If you intentionally reinstalled this server, remove its old entry from %s",
-				knownhosts.Normalize(hostname), key.Type(), fp, conflictFile,
-			)
-		}
-
-		// TOFU (Trust On First Use): record host key for future verification
-		line := knownhosts.Line([]string{knownhosts.Normalize(hostname)}, key)
-		f, openErr := os.OpenFile(appKnownHosts, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
-		if openErr != nil {
-			return fmt.Errorf("cannot save host key to known_hosts: %w", openErr)
-		}
-		defer f.Close()
-		if _, writeErr := f.WriteString(line + "\n"); writeErr != nil {
-			return fmt.Errorf("cannot write host key to known_hosts: %w", writeErr)
-		}
-		return nil
-	}
-
-	return err
+	return verifyOrTrustHostKeyWithFiles(appKnownHosts, userKH, hostname, remote, key)
 }
 
 func encryptData(plaintext, key []byte) ([]byte, error) {
@@ -751,10 +888,10 @@ func (a *App) GetServers() []ServerConfig {
 
 func (a *App) SaveServer(cfg ServerConfig) (ServerConfig, error) {
 	cfg.Name = strings.TrimSpace(cfg.Name)
-	cfg.Host = strings.TrimSpace(cfg.Host)
+	cfg.Host = normalizeHostInput(cfg.Host)
 	cfg.Username = strings.TrimSpace(cfg.Username)
 	cfg.KeyPath = strings.TrimSpace(cfg.KeyPath)
-	cfg.ProxyHost = strings.TrimSpace(cfg.ProxyHost)
+	cfg.ProxyHost = normalizeHostInput(cfg.ProxyHost)
 	cfg.ProxyUser = strings.TrimSpace(cfg.ProxyUser)
 	if cfg.Host == "" || cfg.Username == "" {
 		return sanitizeServer(cfg), errors.New("host and username are required")
@@ -809,7 +946,6 @@ func (a *App) SaveServer(cfg ServerConfig) (ServerConfig, error) {
 
 func (a *App) DeleteServer(id string) error {
 	a.mu.Lock()
-	defer a.mu.Unlock()
 	if c, ok := a.clients[id]; ok {
 		_ = c.Close()
 		delete(a.clients, id)
@@ -817,14 +953,40 @@ func (a *App) DeleteServer(id string) error {
 	delete(a.prevCPU, id)
 	delete(a.prevNet, id)
 
+	var deletedHost string
+	var deletedPort int
+	foundDeleted := false
+
 	filtered := make([]ServerConfig, 0, len(a.servers))
 	for _, s := range a.servers {
-		if s.ID != id {
-			filtered = append(filtered, s)
+		if s.ID == id {
+			deletedHost = s.Host
+			deletedPort = s.Port
+			foundDeleted = true
+			continue
 		}
+		filtered = append(filtered, s)
 	}
 	a.servers = filtered
-	return a.saveServersLocked()
+
+	stillUsed := false
+	if foundDeleted && normalizeHostInput(deletedHost) != "" {
+		deletedTarget := normalizeKnownHostTarget(deletedHost, deletedPort)
+		for _, s := range filtered {
+			if normalizeKnownHostTarget(s.Host, s.Port) == deletedTarget {
+				stillUsed = true
+				break
+			}
+		}
+	}
+
+	err := a.saveServersLocked()
+	a.mu.Unlock()
+
+	if err == nil && foundDeleted && !stillUsed && normalizeHostInput(deletedHost) != "" {
+		_ = removeKnownHostEntry(deletedHost, deletedPort)
+	}
+	return err
 }
 
 func (a *App) ImportSSHConfig() (int, error) {
@@ -982,17 +1144,21 @@ func buildSSHConfig(cfg ServerConfig) (*ssh.ClientConfig, error) {
 	}, nil
 }
 
-func dialSSH(cfg ServerConfig) (*ssh.Client, error) {
-	sshCfg, err := buildSSHConfig(cfg)
-	if err != nil {
-		return nil, err
+func dialSSHWithConfig(cfg ServerConfig, sshCfg *ssh.ClientConfig) (*ssh.Client, error) {
+	host := normalizeHostInput(cfg.Host)
+	if host == "" {
+		return nil, errors.New("server host is required")
 	}
-	addr := net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port))
+	port := cfg.Port
+	if port <= 0 {
+		port = 22
+	}
+	addr := net.JoinHostPort(host, strconv.Itoa(port))
 	if !cfg.UseProxy {
 		return ssh.Dial("tcp", addr, sshCfg)
 	}
 
-	pHost := strings.TrimSpace(cfg.ProxyHost)
+	pHost := normalizeHostInput(cfg.ProxyHost)
 	if pHost == "" {
 		return nil, errors.New("SOCKS5 proxy host is required")
 	}
@@ -1022,6 +1188,41 @@ func dialSSH(cfg ServerConfig) (*ssh.Client, error) {
 		return nil, err
 	}
 	return ssh.NewClient(c, chans, reqs), nil
+}
+
+func dialSSH(cfg ServerConfig) (*ssh.Client, error) {
+	sshCfg, err := buildSSHConfig(cfg)
+	if err != nil {
+		return nil, err
+	}
+	return dialSSHWithConfig(cfg, sshCfg)
+}
+
+func fetchServerHostKey(cfg ServerConfig) (ssh.PublicKey, error) {
+	var captured ssh.PublicKey
+	user := strings.TrimSpace(cfg.Username)
+	if user == "" {
+		user = "zentradeck-probe"
+	}
+	probeCfg := &ssh.ClientConfig{
+		User:    user,
+		Timeout: 10 * time.Second,
+		HostKeyCallback: func(hostname string, remote net.Addr, key ssh.PublicKey) error {
+			captured = key
+			return errHostKeyCaptured
+		},
+	}
+	client, err := dialSSHWithConfig(cfg, probeCfg)
+	if client != nil {
+		_ = client.Close()
+	}
+	if captured != nil {
+		return captured, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return nil, errors.New("failed to retrieve server SSH host key")
 }
 
 // Race-safe SSH client retrieval (prevents startup double-dial disconnects)
@@ -1134,6 +1335,65 @@ func (a *App) TestConnection(cfg ServerConfig) ActionResult {
 	return ActionResult{
 		Success: true,
 		Message: fmt.Sprintf("%s (%d ms)", strings.TrimSpace(out), ms),
+	}
+}
+
+// AcceptNewHostKey fetches the server's current SSH host key and replaces any outdated
+// known_hosts entry for this host:port inside ZentraDeck's known_hosts file.
+func (a *App) AcceptNewHostKey(cfg ServerConfig) ActionResult {
+	if cfg.ID != "" {
+		a.mu.Lock()
+		for _, s := range a.servers {
+			if s.ID == cfg.ID {
+				cfg = mergeExistingSecrets(cfg, s)
+				break
+			}
+		}
+		a.mu.Unlock()
+	}
+	cfg.Host = normalizeHostInput(cfg.Host)
+	cfg.ProxyHost = normalizeHostInput(cfg.ProxyHost)
+	if cfg.Host == "" {
+		return ActionResult{Success: false, Message: "host is required"}
+	}
+	if cfg.Port <= 0 {
+		cfg.Port = 22
+	}
+	if cfg.UseProxy && cfg.ProxyPort <= 0 {
+		cfg.ProxyPort = 1080
+	}
+
+	key, err := fetchServerHostKey(cfg)
+	if err != nil {
+		return ActionResult{Success: false, Message: err.Error()}
+	}
+
+	knownHostsMu.Lock()
+	dir, dirErr := getVaultDir()
+	var saveErr error
+	if dirErr != nil {
+		saveErr = dirErr
+	} else {
+		saveErr = replaceKnownHostKeyInFile(filepath.Join(dir, "known_hosts"), cfg.Host, cfg.Port, key)
+	}
+	knownHostsMu.Unlock()
+
+	if saveErr != nil {
+		return ActionResult{Success: false, Message: saveErr.Error()}
+	}
+
+	if cfg.ID != "" {
+		a.mu.Lock()
+		if c, ok := a.clients[cfg.ID]; ok {
+			_ = c.Close()
+			delete(a.clients, cfg.ID)
+		}
+		a.mu.Unlock()
+	}
+
+	return ActionResult{
+		Success: true,
+		Message: fmt.Sprintf("%s (%s)", key.Type(), ssh.FingerprintSHA256(key)),
 	}
 }
 

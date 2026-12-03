@@ -374,3 +374,81 @@ export function explainConnectionError(raw: string, lang: string, privacyMode: b
 
   return { title: c.genericTitle, hint: c.genericHint, technical };
 }
+
+export function isHostKeyMismatchError(raw: string): boolean {
+  const lower = (raw || '').toLowerCase();
+  return (
+    lower.includes('host key mismatch') ||
+    lower.includes('key mismatch') ||
+    lower.includes('known_hosts') ||
+    lower.includes('knownhosts')
+  );
+}
+
+export interface HostKeyResetStrings {
+  trustBtn: string;
+  trusting: string;
+  trustedToast: string;
+}
+
+const HOST_KEY_RESET_MAP: Record<string, HostKeyResetStrings> = {
+  en: {
+    trustBtn: 'Trust New Host Key & Retry',
+    trusting: 'Updating host key...',
+    trustedToast: 'Host key updated. Reconnecting...',
+  },
+  fa: {
+    trustBtn: 'پذیرش کلید جدید و تلاش مجدد',
+    trusting: 'در حال به‌روزرسانی کلید میزبان...',
+    trustedToast: 'کلید میزبان به‌روزرسانی شد. در حال اتصال مجدد...',
+  },
+  zh: {
+    trustBtn: '信任新主机密钥并重试',
+    trusting: '正在更新主机密钥...',
+    trustedToast: '主机密钥已更新，正在重新连接...',
+  },
+  pt: {
+    trustBtn: 'Confiar na Nova Chave e Tentar Novamente',
+    trusting: 'Atualizando chave do host...',
+    trustedToast: 'Chave do host atualizada. Reconectando...',
+  },
+  es: {
+    trustBtn: 'Confiar en la Nueva Clave y Reintentar',
+    trusting: 'Actualizando clave del host...',
+    trustedToast: 'Clave del host actualizada. Reconectando...',
+  },
+  de: {
+    trustBtn: 'Neuem Host-Schlüssel vertrauen & neu versuchen',
+    trusting: 'Host-Schlüssel wird aktualisiert...',
+    trustedToast: 'Host-Schlüssel aktualisiert. Verbinde neu...',
+  },
+  fr: {
+    trustBtn: 'Accepter la nouvelle clé et réessayer',
+    trusting: 'Mise à jour de la clé hôte...',
+    trustedToast: 'Clé hôte mise à jour. Reconnexion...',
+  },
+  ja: {
+    trustBtn: '新しいホスト鍵を信頼して再試行',
+    trusting: 'ホスト鍵を更新中...',
+    trustedToast: 'ホスト鍵を更新しました。再接続中...',
+  },
+  ru: {
+    trustBtn: 'Доверять новому ключу и повторить',
+    trusting: 'Обновление ключа хоста...',
+    trustedToast: 'Ключ хоста обновлён. Переподключение...',
+  },
+  ko: {
+    trustBtn: '새 호스트 키 신뢰 후 재시도',
+    trusting: '호스트 키 업데이트 중...',
+    trustedToast: '호스트 키가 업데이트되었습니다. 다시 연결 중...',
+  },
+  id: {
+    trustBtn: 'Percayai Kunci Host Baru & Coba Lagi',
+    trusting: 'Memperbarui kunci host...',
+    trustedToast: 'Kunci host diperbarui. Menyambungkan ulang...',
+  },
+};
+
+export function getHostKeyResetStrings(lang: string): HostKeyResetStrings {
+  return HOST_KEY_RESET_MAP[lang] || HOST_KEY_RESET_MAP.en;
+}
