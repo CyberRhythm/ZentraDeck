@@ -47,6 +47,27 @@ import { formatLocalBytes, getSettingsStrings } from './settingsI18n';
 import AppearanceSettingsTab from './AppearanceSettingsTab';
 import { getV05Strings } from './v05I18n';
 
+function formatVaultErrorMessage(raw: unknown, lang: string): string {
+  const msg = String(raw || '').replace(/^Error:\s*/i, '').trim();
+  const lower = msg.toLowerCase();
+  if (lower.includes('wrong password') || lower.includes('corrupted') || lower.includes('decrypt')) {
+    const map: Record<string, string> = {
+      fa: 'رمز عبور اشتباه است یا فایل بکاپ خراب است.',
+      en: 'Wrong password or corrupted backup file.',
+      zh: '密码错误或备份文件已损坏。',
+      pt: 'Senha incorreta ou arquivo de backup corrompido.',
+      es: 'Contraseña incorrecta o archivo de respaldo dañado.',
+      de: 'Falsches Passwort oder beschädigte Backup-Datei.',
+      fr: 'Mot de passe incorrect ou fichier de sauvegarde corrompu.',
+      ja: 'パスワードが間違っているか、バックアップファイルが破損しています。',
+      ru: 'Неверный пароль или повреждённый файл резервной копии.',
+      ko: '비밀번호가 잘못되었거나 백업 파일이 손상되었습니다.',
+      id: 'Kata sandi salah atau file cadangan rusak.',
+    };
+    return map[lang] || map.en;
+  }
+  return msg || 'Operation failed';
+}
 export type SettingsTab = 'general' | 'appearance' | 'sftp' | 'alerts' | 'backup' | 'about';
 
 interface SettingsModalProps {
@@ -82,6 +103,8 @@ export default function SettingsModal({
   onToast,
 }: SettingsModalProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
+  const [backupFeedback, setBackupFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [backupFeedbackScope, setBackupFeedbackScope] = useState<'export' | 'import'>('import');
   const [backupStats, setBackupStats] = useState<{
     totalCount: number;
     totalBytes: number;
@@ -288,17 +311,23 @@ export default function SettingsModal({
       onToast('error', ts.passwordMismatch);
       return;
     }
+    setBackupFeedback(null);
+    setBackupFeedbackScope('export');
     setBackupBusy('export');
     try {
       const savedPath = await ExportServersSelected(selectedExportIds, exportPw, exportDestPath);
       if (savedPath) {
-        onToast('success', ts.exportDone.replace('{path}', savedPath));
+        const msg = ts.exportDone.replace('{path}', savedPath);
+        setBackupFeedback({ type: 'success', text: msg });
+        onToast('success', msg);
         setExportPw('');
         setExportPwConfirm('');
         setExportDestPath('');
       }
     } catch (err) {
-      onToast('error', String(err));
+      const msg = formatVaultErrorMessage(err, settings.language);
+      setBackupFeedback({ type: 'error', text: msg });
+      onToast('error', msg);
     } finally {
       setBackupBusy(null);
     }
@@ -306,29 +335,36 @@ export default function SettingsModal({
 
   const handleImportInventory = useCallback(async () => {
     if (!importFilePath.trim()) {
+      setBackupFeedbackScope('import');
+      setBackupFeedback({ type: 'error', text: v5.errPickVaultFile });
       onToast('error', v5.errPickVaultFile);
       return;
     }
     if (!importPw.trim()) {
+      setBackupFeedbackScope('import');
+      setBackupFeedback({ type: 'error', text: v5.errEnterPassword });
       onToast('error', v5.errEnterPassword);
       return;
     }
+    setBackupFeedback(null);
+    setBackupFeedbackScope('import');
     setBackupBusy('import');
     try {
       const summary = await ImportServersFromFile(importFilePath, importPw);
       if (summary && !summary.cancelled) {
-        onToast(
-          'success',
-          ts.importDone
-            .replace('{a}', String(summary.added))
-            .replace('{u}', String(summary.updated))
-        );
+        const msg = ts.importDone
+          .replace('{a}', String(summary.added))
+          .replace('{u}', String(summary.updated));
+        setBackupFeedback({ type: 'success', text: msg });
+        onToast('success', msg);
         setImportPw('');
         setImportFilePath('');
         onServersImported();
       }
     } catch (err) {
-      onToast('error', String(err));
+      const msg = formatVaultErrorMessage(err, settings.language);
+      setBackupFeedback({ type: 'error', text: msg });
+      onToast('error', msg);
     } finally {
       setBackupBusy(null);
     }
@@ -753,6 +789,25 @@ export default function SettingsModal({
             {/* BACKUP & TRANSFER TAB */}
             {activeTab === 'backup' && (
               <>
+                {backupFeedback && backupFeedbackScope === 'export' && (
+                  <div
+                    className={`flex items-start justify-between gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs font-medium leading-relaxed ${
+                      backupFeedback.type === 'success'
+                        ? 'border-emerald-400/35 bg-emerald-500/15 text-emerald-200'
+                        : 'border-rose-400/40 bg-rose-500/15 text-rose-200'
+                    }`}
+                  >
+                    <span className="min-w-0 flex-1 break-words">{backupFeedback.text}</span>
+                    <button
+                      type="button"
+                      onClick={() => setBackupFeedback(null)}
+                      className="shrink-0 rounded-md p-0.5 opacity-70 transition hover:bg-white/10 hover:opacity-100"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+
                 {/* EXCLUSIVE ENCRYPTED EXPORT (.zdvault) */}
                 <div className="space-y-3.5 rounded-xl border border-white/10 bg-white/[0.03] p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1036,6 +1091,25 @@ export default function SettingsModal({
                     </button>
                   </div>
                 </div>
+
+                {backupFeedback && backupFeedbackScope === 'import' && (
+                  <div
+                    className={`flex items-start justify-between gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs font-medium leading-relaxed ${
+                      backupFeedback.type === 'success'
+                        ? 'border-emerald-400/35 bg-emerald-500/15 text-emerald-200'
+                        : 'border-rose-400/40 bg-rose-500/15 text-rose-200'
+                    }`}
+                  >
+                    <span className="min-w-0 flex-1 break-words">{backupFeedback.text}</span>
+                    <button
+                      type="button"
+                      onClick={() => setBackupFeedback(null)}
+                      className="shrink-0 rounded-md p-0.5 opacity-70 transition hover:bg-white/10 hover:opacity-100"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
 
                 {/* Security note */}
                 <div className="flex items-start gap-2 rounded-xl border border-emerald-400/20 bg-emerald-500/10 p-3 text-[11px] text-emerald-200">
