@@ -50,6 +50,16 @@ export interface DockerComposeStrings {
   cancel: string;
   containersCount: string;
   refresh: string;
+  toastDeployed: string;
+  toastPullRecreate: string;
+  toastStarted: string;
+  toastRestarted: string;
+  toastStopped: string;
+  toastRemoved: string;
+  toastSaved: string;
+  toastSavedApplied: string;
+  toastDockerInstalled: string;
+  toastActionFailed: string;
 }
 
 const EN: DockerComposeStrings = {
@@ -101,6 +111,16 @@ const EN: DockerComposeStrings = {
   cancel: 'Cancel',
   containersCount: 'containers',
   refresh: 'Refresh',
+  toastDeployed: 'App "{name}" deployed.',
+  toastPullRecreate: 'Stack "{name}" updated.',
+  toastStarted: 'Stack "{name}" started.',
+  toastRestarted: 'Stack "{name}" restarted.',
+  toastStopped: 'Stack "{name}" stopped.',
+  toastRemoved: 'Stack "{name}" removed.',
+  toastSaved: 'Compose file saved.',
+  toastSavedApplied: 'Changes applied to "{name}".',
+  toastDockerInstalled: 'Docker Engine installed.',
+  toastActionFailed: 'Operation failed.',
 };
 
 const FA: DockerComposeStrings = {
@@ -119,8 +139,8 @@ const FA: DockerComposeStrings = {
   editYamlBeforeDeploy: 'ویرایش دستی YAML',
   deployNow: 'نصب و اجرا',
   deploying: 'در حال استقرار...',
-  recommendedRam: 'رم پیشنهادی',
-  defaultPorts: 'پورت‌ها',
+  recommendedRam: 'رم',
+  defaultPorts: 'پورت',
   noAppsMatch: 'اپلیکیشنی با این جست‌وجو پیدا نشد.',
   noStacks: 'هنوز هیچ استک Docker Compose روی این سرور پیدا نشد. می‌توانید از فروشگاه اپ با یک کلیک نصب کنید!',
   managedBadge: 'ZentraDeck',
@@ -152,6 +172,16 @@ const FA: DockerComposeStrings = {
   cancel: 'انصراف',
   containersCount: 'کانتینر',
   refresh: 'بروزرسانی',
+  toastDeployed: 'برنامه «{name}» نصب و اجرا شد.',
+  toastPullRecreate: 'استک «{name}» بروزرسانی شد.',
+  toastStarted: 'استک «{name}» اجرا شد.',
+  toastRestarted: 'استک «{name}» ری‌استارت شد.',
+  toastStopped: 'استک «{name}» متوقف شد.',
+  toastRemoved: 'استک «{name}» حذف شد.',
+  toastSaved: 'فایل Compose ذخیره شد.',
+  toastSavedApplied: 'تغییرات «{name}» ذخیره و اعمال شد.',
+  toastDockerInstalled: 'داکر با موفقیت نصب شد.',
+  toastActionFailed: 'عملیات ناموفق بود.',
 };
 
 const ZH: DockerComposeStrings = {
@@ -182,7 +212,19 @@ const ZH: DockerComposeStrings = {
   yamlEditorTitle: 'Compose YAML 编辑器',
   cancel: '取消',
   confirm: '确认',
+  recommendedRam: '内存',
+  defaultPorts: '端口',
   refresh: '刷新',
+  toastDeployed: '应用「{name}」已部署。',
+  toastPullRecreate: '堆栈「{name}」已更新。',
+  toastStarted: '堆栈「{name}」已启动。',
+  toastRestarted: '堆栈「{name}」已重启。',
+  toastStopped: '堆栈「{name}」已停止。',
+  toastRemoved: '堆栈「{name}」已删除。',
+  toastSaved: 'Compose 文件已保存。',
+  toastSavedApplied: '已保存并应用「{name}」。',
+  toastDockerInstalled: 'Docker 安装完成。',
+  toastActionFailed: '操作失败。',
 };
 
 const PT: DockerComposeStrings = {
@@ -200,7 +242,18 @@ const PT: DockerComposeStrings = {
   removeStack: 'Remover',
   cancel: 'Cancelar',
   confirm: 'Confirmar',
+  defaultPorts: 'Portas',
   refresh: 'Atualizar',
+  toastDeployed: 'App "{name}" implantado.',
+  toastPullRecreate: 'Stack "{name}" atualizado.',
+  toastStarted: 'Stack "{name}" iniciado.',
+  toastRestarted: 'Stack "{name}" reiniciado.',
+  toastStopped: 'Stack "{name}" parado.',
+  toastRemoved: 'Stack "{name}" removido.',
+  toastSaved: 'Arquivo Compose salvo.',
+  toastSavedApplied: 'Alterações aplicadas em "{name}".',
+  toastDockerInstalled: 'Docker instalado.',
+  toastActionFailed: 'Falha na operação.',
 };
 
 const ES: DockerComposeStrings = {
@@ -218,7 +271,18 @@ const ES: DockerComposeStrings = {
   removeStack: 'Eliminar',
   cancel: 'Cancelar',
   confirm: 'Confirmar',
+  defaultPorts: 'Puertos',
   refresh: 'Actualizar',
+  toastDeployed: 'App "{name}" desplegada.',
+  toastPullRecreate: 'Stack "{name}" actualizado.',
+  toastStarted: 'Stack "{name}" iniciado.',
+  toastRestarted: 'Stack "{name}" reiniciado.',
+  toastStopped: 'Stack "{name}" detenido.',
+  toastRemoved: 'Stack "{name}" eliminado.',
+  toastSaved: 'Archivo Compose guardado.',
+  toastSavedApplied: 'Cambios aplicados en "{name}".',
+  toastDockerInstalled: 'Docker instalado.',
+  toastActionFailed: 'Operación fallida.',
 };
 
 const DE: DockerComposeStrings = {
@@ -237,6 +301,16 @@ const DE: DockerComposeStrings = {
   cancel: 'Abbrechen',
   confirm: 'Bestätigen',
   refresh: 'Aktualisieren',
+  toastDeployed: 'App "{name}" bereitgestellt.',
+  toastPullRecreate: 'Stack "{name}" aktualisiert.',
+  toastStarted: 'Stack "{name}" gestartet.',
+  toastRestarted: 'Stack "{name}" neu gestartet.',
+  toastStopped: 'Stack "{name}" gestoppt.',
+  toastRemoved: 'Stack "{name}" entfernt.',
+  toastSaved: 'Compose-Datei gespeichert.',
+  toastSavedApplied: 'Änderungen auf "{name}" angewendet.',
+  toastDockerInstalled: 'Docker installiert.',
+  toastActionFailed: 'Vorgang fehlgeschlagen.',
 };
 
 const FR: DockerComposeStrings = {
@@ -255,6 +329,16 @@ const FR: DockerComposeStrings = {
   cancel: 'Annuler',
   confirm: 'Confirmer',
   refresh: 'Actualiser',
+  toastDeployed: 'App « {name} » déployée.',
+  toastPullRecreate: 'Stack « {name} » mis à jour.',
+  toastStarted: 'Stack « {name} » démarré.',
+  toastRestarted: 'Stack « {name} » redémarré.',
+  toastStopped: 'Stack « {name} » arrêté.',
+  toastRemoved: 'Stack « {name} » supprimé.',
+  toastSaved: 'Fichier Compose enregistré.',
+  toastSavedApplied: 'Modifications appliquées à « {name} ».',
+  toastDockerInstalled: 'Docker installé.',
+  toastActionFailed: "Échec de l'opération.",
 };
 
 const JA: DockerComposeStrings = {
@@ -272,7 +356,18 @@ const JA: DockerComposeStrings = {
   removeStack: '削除',
   cancel: 'キャンセル',
   confirm: '確認',
+  defaultPorts: 'ポート',
   refresh: '更新',
+  toastDeployed: 'アプリ「{name}」をデプロイしました。',
+  toastPullRecreate: 'スタック「{name}」を更新しました。',
+  toastStarted: 'スタック「{name}」を起動しました。',
+  toastRestarted: 'スタック「{name}」を再起動しました。',
+  toastStopped: 'スタック「{name}」を停止しました。',
+  toastRemoved: 'スタック「{name}」を削除しました。',
+  toastSaved: 'Composeファイルを保存しました。',
+  toastSavedApplied: '「{name}」の変更を適用しました。',
+  toastDockerInstalled: 'Dockerをインストールしました。',
+  toastActionFailed: '操作に失敗しました。',
 };
 
 const RU: DockerComposeStrings = {
@@ -290,7 +385,19 @@ const RU: DockerComposeStrings = {
   removeStack: 'Удалить',
   cancel: 'Отмена',
   confirm: 'Подтвердить',
+  recommendedRam: 'ОЗУ',
+  defaultPorts: 'Порты',
   refresh: 'Обновить',
+  toastDeployed: 'Приложение «{name}» развёрнуто.',
+  toastPullRecreate: 'Стек «{name}» обновлён.',
+  toastStarted: 'Стек «{name}» запущен.',
+  toastRestarted: 'Стек «{name}» перезапущен.',
+  toastStopped: 'Стек «{name}» остановлен.',
+  toastRemoved: 'Стек «{name}» удалён.',
+  toastSaved: 'Файл Compose сохранён.',
+  toastSavedApplied: 'Изменения применены к «{name}».',
+  toastDockerInstalled: 'Docker установлен.',
+  toastActionFailed: 'Ошибка операции.',
 };
 
 const KO: DockerComposeStrings = {
@@ -308,7 +415,18 @@ const KO: DockerComposeStrings = {
   removeStack: '삭제',
   cancel: '취소',
   confirm: '확인',
+  defaultPorts: '포트',
   refresh: '새로고침',
+  toastDeployed: '앱 "{name}" 배포 완료.',
+  toastPullRecreate: '스택 "{name}" 업데이트 완료.',
+  toastStarted: '스택 "{name}" 시작됨.',
+  toastRestarted: '스택 "{name}" 재시작됨.',
+  toastStopped: '스택 "{name}" 중지됨.',
+  toastRemoved: '스택 "{name}" 삭제됨.',
+  toastSaved: 'Compose 파일이 저장되었습니다.',
+  toastSavedApplied: '"{name}" 변경 사항이 적용되었습니다.',
+  toastDockerInstalled: 'Docker가 설치되었습니다.',
+  toastActionFailed: '작업에 실패했습니다.',
 };
 
 const ID: DockerComposeStrings = {
@@ -326,7 +444,18 @@ const ID: DockerComposeStrings = {
   removeStack: 'Hapus',
   cancel: 'Batal',
   confirm: 'Konfirmasi',
+  defaultPorts: 'Port',
   refresh: 'Muat Ulang',
+  toastDeployed: 'Aplikasi "{name}" terpasang.',
+  toastPullRecreate: 'Stack "{name}" diperbarui.',
+  toastStarted: 'Stack "{name}" dijalankan.',
+  toastRestarted: 'Stack "{name}" dimulai ulang.',
+  toastStopped: 'Stack "{name}" dihentikan.',
+  toastRemoved: 'Stack "{name}" dihapus.',
+  toastSaved: 'File Compose disimpan.',
+  toastSavedApplied: 'Perubahan diterapkan ke "{name}".',
+  toastDockerInstalled: 'Docker berhasil dipasang.',
+  toastActionFailed: 'Operasi gagal.',
 };
 
 const COMPOSE_I18N: Record<string, DockerComposeStrings> = {

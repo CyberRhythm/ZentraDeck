@@ -39,6 +39,7 @@ import {
 import { getDockerComposeStrings } from './dockerComposeI18n';
 import DockerAppStoreTab from './DockerAppStoreTab';
 import DockerComposeTab from './DockerComposeTab';
+import ModalPortal from './ModalPortal';
 import { extractFirstHostPort } from './DomainsPanel';
 import { getDomainsStrings } from './domainsI18n';
 
@@ -239,7 +240,7 @@ const DockerPanel: React.FC<DockerPanelProps> = ({
     try {
       const res = await PullDockerImage(serverId, ref);
       if (res.success) {
-        pushToast('success', res.message);
+        pushToast('success', ds.toastPulled.replace('{ref}', ref));
         setPullRef('');
         setPullOpen(false);
         await loadImages();
@@ -258,7 +259,7 @@ const DockerPanel: React.FC<DockerPanelProps> = ({
     try {
       const res = await PruneDockerImages(serverId, pruneAllUnused);
       if (res.success) {
-        pushToast('success', res.message);
+        pushToast('success', ds.toastPruned);
         setPruneOpen(false);
         await loadImages();
       } else {
@@ -283,7 +284,7 @@ const DockerPanel: React.FC<DockerPanelProps> = ({
           : removeImgTarget.id;
       const res = await RemoveDockerImage(serverId, targetId, removeImgForce);
       if (res.success) {
-        pushToast('success', res.message);
+        pushToast('success', ds.toastImageRemoved);
         setRemoveImgTarget(null);
         setRemoveImgForce(false);
         await loadImages();
@@ -308,7 +309,7 @@ const DockerPanel: React.FC<DockerPanelProps> = ({
         removeContainerVolumes
       );
       if (res.success) {
-        pushToast('success', res.message);
+        pushToast('success', ds.toastContainerRemoved.replace('{name}', removeContainerTarget.name));
         setRemoveContainerTarget(null);
         setRemoveContainerForce(false);
         setRemoveContainerVolumes(false);
@@ -546,7 +547,7 @@ const DockerPanel: React.FC<DockerPanelProps> = ({
               try {
                 const res = await InstallDockerEngine(serverId);
                 if (res.success) {
-                  pushToast('success', res.message);
+                  pushToast('success', cs.toastDockerInstalled);
                   await onRefreshMetrics();
                 } else {
                   pushToast('error', res.message);
@@ -887,7 +888,7 @@ const DockerPanel: React.FC<DockerPanelProps> = ({
 
       {/* ==================== REMOVE CONTAINER MODAL ==================== */}
       {removeContainerTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+        <ModalPortal lang={lang} onBackdropClick={() => !removingContainer && setRemoveContainerTarget(null)}>
           <div className="w-full max-w-md rounded-2xl border border-white/15 bg-slate-900 p-5 shadow-2xl">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-rose-300">
@@ -955,12 +956,12 @@ const DockerPanel: React.FC<DockerPanelProps> = ({
               </button>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
 
       {/* ==================== REMOVE IMAGE MODAL ==================== */}
       {removeImgTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+        <ModalPortal lang={lang} onBackdropClick={() => !removingImg && setRemoveImgTarget(null)}>
           <div className="w-full max-w-md rounded-2xl border border-white/15 bg-slate-900 p-5 shadow-2xl">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-rose-300">
@@ -1021,12 +1022,12 @@ const DockerPanel: React.FC<DockerPanelProps> = ({
               </button>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
 
       {/* ==================== PRUNE IMAGES MODAL ==================== */}
       {pruneOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+        <ModalPortal lang={lang} onBackdropClick={() => !pruning && setPruneOpen(false)}>
           <div className="w-full max-w-md rounded-2xl border border-white/15 bg-slate-900 p-5 shadow-2xl">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-amber-300">
@@ -1090,7 +1091,7 @@ const DockerPanel: React.FC<DockerPanelProps> = ({
               </button>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </div>
   );

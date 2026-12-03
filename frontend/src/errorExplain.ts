@@ -385,7 +385,29 @@ export function isHostKeyMismatchError(raw: string): boolean {
   );
 }
 
+export interface ParsedHostKeyDetails {
+  host: string;
+  keyType: string;
+  fingerprint: string;
+}
+
+export function parseHostKeyMismatchDetails(raw: string): ParsedHostKeyDetails {
+  const text = raw || '';
+  const hostMatch = text.match(/mismatch for\s+([^\s(]+)/i);
+  const fpMatch = text.match(/(SHA256:[A-Za-z0-9+/=_-]+)/);
+  const typeMatch = text.match(/Received\s+([a-zA-Z0-9._@-]+)/i);
+  return {
+    host: hostMatch ? hostMatch[1] : '',
+    keyType: typeMatch ? typeMatch[1] : '',
+    fingerprint: fpMatch ? fpMatch[1] : '',
+  };
+}
+
 export interface HostKeyResetStrings {
+  title: string;
+  desc: string;
+  fingerprintLabel: string;
+  techDetails: string;
   trustBtn: string;
   trusting: string;
   trustedToast: string;
@@ -393,59 +415,103 @@ export interface HostKeyResetStrings {
 
 const HOST_KEY_RESET_MAP: Record<string, HostKeyResetStrings> = {
   en: {
-    trustBtn: 'Trust New Host Key & Retry',
+    title: 'Server SSH Host Key Changed',
+    desc: 'This server’s identity key differs from the one previously saved. If you reinstalled or rebuilt this server, accept the new key below to reconnect.',
+    fingerprintLabel: 'New Server Fingerprint',
+    techDetails: 'Technical details',
+    trustBtn: 'Trust New Key & Reconnect',
     trusting: 'Updating host key...',
-    trustedToast: 'Host key updated. Reconnecting...',
+    trustedToast: 'New host key saved. Reconnecting...',
   },
   fa: {
-    trustBtn: 'پذیرش کلید جدید و تلاش مجدد',
-    trusting: 'در حال به‌روزرسانی کلید میزبان...',
-    trustedToast: 'کلید میزبان به‌روزرسانی شد. در حال اتصال مجدد...',
+    title: 'کلید امنیتی این سرور تغییر کرده است',
+    desc: 'اثرانگشت این سرور با کلیدی که قبلاً ذخیره شده بود مطابقت ندارد. اگر سیستم‌عامل سرور را تازه نصب یا ری‌بیلد کرده‌اید، روی دکمه زیر بزنید تا کلید جدید جایگزین و اتصال برقرار شود.',
+    fingerprintLabel: 'اثرانگشت جدید سرور',
+    techDetails: 'نمایش جزئیات فنی',
+    trustBtn: 'تأیید کلید جدید و تلاش مجدد',
+    trusting: 'در حال جایگزینی کلید...',
+    trustedToast: 'کلید جدید ذخیره شد. در حال اتصال مجدد...',
   },
   zh: {
-    trustBtn: '信任新主机密钥并重试',
+    title: '服务器 SSH 主机密钥已变更',
+    desc: '该服务器的身份密钥与之前保存的不一致。如果您重装或重建了服务器，请点击下方按钮信任新密钥并重新连接。',
+    fingerprintLabel: '新服务器指纹',
+    techDetails: '技术详情',
+    trustBtn: '信任新密钥并重新连接',
     trusting: '正在更新主机密钥...',
     trustedToast: '主机密钥已更新，正在重新连接...',
   },
   pt: {
-    trustBtn: 'Confiar na Nova Chave e Tentar Novamente',
+    title: 'Chave SSH do Servidor Alterada',
+    desc: 'A impressão digital deste servidor mudou em relação à chave salva. Se você reinstalou o servidor, aceite a nova chave abaixo para reconectar.',
+    fingerprintLabel: 'Nova Impressão Digital',
+    techDetails: 'Detalhes técnicos',
+    trustBtn: 'Confiar na Nova Chave e Reconectar',
     trusting: 'Atualizando chave do host...',
-    trustedToast: 'Chave do host atualizada. Reconectando...',
+    trustedToast: 'Nova chave salva. Reconectando...',
   },
   es: {
-    trustBtn: 'Confiar en la Nueva Clave y Reintentar',
+    title: 'La clave SSH del servidor ha cambiado',
+    desc: 'La huella de este servidor no coincide con la clave guardada. Si reinstalaste el servidor, acepta la nueva clave abajo para reconectar.',
+    fingerprintLabel: 'Nueva huella del servidor',
+    techDetails: 'Detalles técnicos',
+    trustBtn: 'Confiar en la Nueva Clave y Reconectar',
     trusting: 'Actualizando clave del host...',
-    trustedToast: 'Clave del host actualizada. Reconectando...',
+    trustedToast: 'Nueva clave guardada. Reconectando...',
   },
   de: {
-    trustBtn: 'Neuem Host-Schlüssel vertrauen & neu versuchen',
-    trusting: 'Host-Schlüssel wird aktualisiert...',
-    trustedToast: 'Host-Schlüssel aktualisiert. Verbinde neu...',
+    title: 'SSH-Host-Schlüssel geändert',
+    desc: 'Der Fingerabdruck dieses Servers stimmt nicht mehr mit dem gespeicherten Schlüssel überein. Wenn der Server neu installiert wurde, vertrauen Sie unten dem neuen Schlüssel.',
+    fingerprintLabel: 'Neuer Fingerabdruck',
+    techDetails: 'Technische Details',
+    trustBtn: 'Neuem Schlüssel vertrauen & verbinden',
+    trusting: 'Schlüssel wird aktualisiert...',
+    trustedToast: 'Neuer Schlüssel gespeichert. Verbinde neu...',
   },
   fr: {
-    trustBtn: 'Accepter la nouvelle clé et réessayer',
-    trusting: 'Mise à jour de la clé hôte...',
-    trustedToast: 'Clé hôte mise à jour. Reconnexion...',
+    title: 'Clé hôte SSH modifiée',
+    desc: "L'empreinte de ce serveur diffère de la clé enregistrée. Si vous avez réinstallé le serveur, acceptez la nouvelle clé ci-dessous pour vous reconnecter.",
+    fingerprintLabel: 'Nouvelle empreinte',
+    techDetails: 'Détails techniques',
+    trustBtn: 'Accepter la nouvelle clé et reconnecter',
+    trusting: 'Mise à jour de la clé...',
+    trustedToast: 'Nouvelle clé enregistrée. Reconnexion...',
   },
   ja: {
-    trustBtn: '新しいホスト鍵を信頼して再試行',
+    title: 'SSHホスト鍵が変更されました',
+    desc: 'サーバーのフィンガープリントが保存済みの鍵と一致しません。OSを再インストールした場合は、下のボタンから新しい鍵を信頼して再接続してください。',
+    fingerprintLabel: '新しいフィンガープリント',
+    techDetails: '技術的な詳細',
+    trustBtn: '新しい鍵を信頼して再接続',
     trusting: 'ホスト鍵を更新中...',
-    trustedToast: 'ホスト鍵を更新しました。再接続中...',
+    trustedToast: '新しい鍵を保存しました。再接続中...',
   },
   ru: {
-    trustBtn: 'Доверять новому ключу и повторить',
+    title: 'SSH-ключ сервера изменился',
+    desc: 'Отпечаток сервера не совпадает с сохранённым ключом. Если вы переустановили сервер, подтвердите новый ключ ниже для подключения.',
+    fingerprintLabel: 'Новый отпечаток сервера',
+    techDetails: 'Технические подробности',
+    trustBtn: 'Принять новый ключ и подключиться',
     trusting: 'Обновление ключа хоста...',
     trustedToast: 'Ключ хоста обновлён. Переподключение...',
   },
   ko: {
-    trustBtn: '새 호스트 키 신뢰 후 재시도',
+    title: '서버 SSH 호스트 키가 변경됨',
+    desc: '이 서버의 지문이 저장된 키와 다릅니다. 서버를 재설치한 경우 아래 버튼을 눌러 새 키를 신뢰하고 다시 연결하세요.',
+    fingerprintLabel: '새 서버 지문',
+    techDetails: '기술 세부 정보',
+    trustBtn: '새 키 신뢰 및 다시 연결',
     trusting: '호스트 키 업데이트 중...',
-    trustedToast: '호스트 키가 업데이트되었습니다. 다시 연결 중...',
+    trustedToast: '새 호스트 키가 저장되었습니다. 다시 연결 중...',
   },
   id: {
-    trustBtn: 'Percayai Kunci Host Baru & Coba Lagi',
+    title: 'Kunci Host SSH Server Berubah',
+    desc: 'Sidik jari server ini berbeda dari kunci yang tersimpan. Jika Anda menginstal ulang server, setujui kunci baru di bawah untuk menyambung ulang.',
+    fingerprintLabel: 'Sidik Jari Baru Server',
+    techDetails: 'Detail teknis',
+    trustBtn: 'Percayai Kunci Baru & Sambungkan',
     trusting: 'Memperbarui kunci host...',
-    trustedToast: 'Kunci host diperbarui. Menyambungkan ulang...',
+    trustedToast: 'Kunci baru disimpan. Menyambungkan ulang...',
   },
 };
 

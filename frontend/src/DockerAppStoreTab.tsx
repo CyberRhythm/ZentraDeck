@@ -23,6 +23,7 @@ import {
   getFieldLabel,
 } from './dockerAppCatalog';
 import YamlEditor from './YamlEditor';
+import ModalPortal from './ModalPortal';
 
 interface DockerAppStoreTabProps {
   serverId: string;
@@ -121,11 +122,11 @@ const DockerAppStoreTab: React.FC<DockerAppStoreTabProps> = ({
     try {
       const res = await DeployDockerStack(serverId, cleanName, effectiveYaml);
       if (res.success) {
-        pushToast('success', res.output || `Deployed ${cleanName}`);
+        pushToast('success', cs.toastDeployed.replace('{name}', cleanName));
         setSelectedApp(null);
         await onDeployed();
       } else {
-        pushToast('error', res.error || 'Deployment failed');
+        pushToast('error', res.error || cs.toastActionFailed);
       }
     } catch (err) {
       pushToast('error', String(err));
@@ -199,14 +200,16 @@ const DockerAppStoreTab: React.FC<DockerAppStoreTabProps> = ({
                 </p>
               </div>
 
-              <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/10 pt-2.5">
-                <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-400">
-                  <span className="inline-flex items-center gap-1">
-                    <HardDrive className="h-3 w-3 text-slate-500" />
-                    {app.ram}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2.5">
+                <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-400">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.03] px-1.5 py-0.5">
+                    <HardDrive className="h-3 w-3 shrink-0 text-slate-500" />
+                    <span>{cs.recommendedRam}:</span>
+                    <strong dir="ltr" className="font-mono text-slate-200">{app.ram}</strong>
                   </span>
-                  <span dir="ltr" className="font-mono text-indigo-300">
-                    :{app.portsSummary}
+                  <span className="inline-flex items-center gap-1 rounded-md border border-indigo-400/20 bg-indigo-500/10 px-1.5 py-0.5">
+                    <span className="text-indigo-200/80">{cs.defaultPorts}:</span>
+                    <strong dir="ltr" className="font-mono text-indigo-200">{app.portsSummary}</strong>
                   </span>
                 </div>
                 <button
@@ -225,12 +228,12 @@ const DockerAppStoreTab: React.FC<DockerAppStoreTabProps> = ({
 
       {/* Deploy Modal */}
       {selectedApp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+        <ModalPortal lang={lang} onBackdropClick={() => !deploying && setSelectedApp(null)}>
           <form
             onSubmit={handleDeploy}
-            className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border border-white/15 bg-slate-900 shadow-2xl"
+            className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-slate-900/95 shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+            <div className="flex items-center justify-between border-b border-white/10 px-5 py-3">
               <div>
                 <h4 className="flex items-center gap-2 text-sm font-bold text-white">
                   <Sparkles className="h-4 w-4 text-cyan-400" />
@@ -247,7 +250,7 @@ const DockerAppStoreTab: React.FC<DockerAppStoreTabProps> = ({
               </button>
             </div>
 
-            <div className="flex-1 space-y-4 overflow-y-auto p-5">
+            <div className="flex-1 space-y-3 overflow-y-auto px-5 py-3.5">
               {/* Stack Name + Config Fields */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
@@ -309,7 +312,7 @@ const DockerAppStoreTab: React.FC<DockerAppStoreTabProps> = ({
                   value={effectiveYaml}
                   readOnly={!customYamlMode}
                   onChange={(val) => setCustomYaml(val)}
-                  heightClass="h-56"
+                  heightClass="h-44"
                 />
               </div>
 
@@ -340,7 +343,7 @@ const DockerAppStoreTab: React.FC<DockerAppStoreTabProps> = ({
               </button>
             </div>
           </form>
-        </div>
+        </ModalPortal>
       )}
     </div>
   );

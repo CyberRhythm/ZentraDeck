@@ -23,6 +23,7 @@ import { main } from '../wailsjs/go/models';
 import { LanguageCode } from './i18n';
 import { getDockerComposeStrings } from './dockerComposeI18n';
 import YamlEditor from './YamlEditor';
+import ModalPortal from './ModalPortal';
 
 interface DockerComposeTabProps {
   serverId: string;
@@ -111,7 +112,7 @@ const DockerComposeTab: React.FC<DockerComposeTabProps> = ({
     try {
       const res = await SaveDockerStackFile(serverId, editingStack.configPath, yamlContent, applyUp);
       if (res.success) {
-        pushToast('success', res.message);
+        pushToast('success', applyUp ? cs.toastSavedApplied.replace('{name}', editingStack.name) : cs.toastSaved);
         if (applyUp) {
           setEditingStack(null);
           await loadStacks();
@@ -136,7 +137,15 @@ const DockerComposeTab: React.FC<DockerComposeTabProps> = ({
     try {
       const res = await ControlDockerStack(serverId, st.configPath, action, false);
       if (res.success) {
-        pushToast('success', res.message);
+        const tmpl =
+          action === 'pull_recreate'
+            ? cs.toastPullRecreate
+            : action === 'up'
+            ? cs.toastStarted
+            : action === 'restart'
+            ? cs.toastRestarted
+            : cs.toastStopped;
+        pushToast('success', tmpl.replace('{name}', st.name));
         await loadStacks();
         await onStacksChanged();
       } else {
@@ -160,7 +169,7 @@ const DockerComposeTab: React.FC<DockerComposeTabProps> = ({
         deleteTarget.managedByZentra && deleteDir
       );
       if (res.success) {
-        pushToast('success', res.message);
+        pushToast('success', cs.toastRemoved.replace('{name}', deleteTarget.name));
         setDeleteTarget(null);
         await loadStacks();
         await onStacksChanged();
@@ -335,8 +344,8 @@ const DockerComposeTab: React.FC<DockerComposeTabProps> = ({
 
       {/* ==================== YAML EDITOR MODAL ==================== */}
       {editingStack && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-2xl border border-white/15 bg-slate-900 shadow-2xl">
+        <ModalPortal lang={lang} onBackdropClick={() => savingYaml === null && setEditingStack(null)}>
+          <div className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-slate-900/95 shadow-2xl">
             <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
               <div className="min-w-0">
                 <h4 className="flex items-center gap-2 text-sm font-bold text-white">
@@ -377,7 +386,7 @@ const DockerComposeTab: React.FC<DockerComposeTabProps> = ({
                   <span>Loading YAML...</span>
                 </div>
               ) : (
-                <YamlEditor value={yamlContent} onChange={setYamlContent} heightClass="h-96" />
+                <YamlEditor value={yamlContent} onChange={setYamlContent} heightClass="h-80" />
               )}
 
               <div className="rounded-xl border border-white/10 bg-black/40 p-2.5">
@@ -416,12 +425,12 @@ const DockerComposeTab: React.FC<DockerComposeTabProps> = ({
               </button>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
 
       {/* ==================== PULL & RECREATE MODAL ==================== */}
       {pullTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+        <ModalPortal lang={lang} onBackdropClick={() => setPullTarget(null)}>
           <div className="w-full max-w-md rounded-2xl border border-white/15 bg-slate-900 p-5 shadow-2xl">
             <div className="flex items-center justify-between">
               <h4 className="flex items-center gap-2 text-sm font-bold text-white">
@@ -464,12 +473,12 @@ const DockerComposeTab: React.FC<DockerComposeTabProps> = ({
               </button>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
 
       {/* ==================== REMOVE STACK MODAL ==================== */}
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+        <ModalPortal lang={lang} onBackdropClick={() => busyStackKey === null && setDeleteTarget(null)}>
           <div className="w-full max-w-md rounded-2xl border border-white/15 bg-slate-900 p-5 shadow-2xl">
             <div className="flex items-center justify-between">
               <h4 className="flex items-center gap-2 text-sm font-bold text-white">
@@ -535,7 +544,7 @@ const DockerComposeTab: React.FC<DockerComposeTabProps> = ({
               </button>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </div>
   );

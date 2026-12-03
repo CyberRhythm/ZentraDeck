@@ -49,6 +49,13 @@ export interface DockerPanelStrings {
   created: string;
   usedBy: string;
   stackLabel: string;
+  toastPulled: string;
+  toastPruned: string;
+  toastImageRemoved: string;
+  toastContainerRemoved: string;
+  toastContainerStarted: string;
+  toastContainerStopped: string;
+  toastContainerRestarted: string;
   categories: Record<DockerCategoryId, string>;
 }
 
@@ -92,6 +99,13 @@ const EN: DockerPanelStrings = {
   created: 'Created',
   usedBy: 'Used by',
   stackLabel: 'Stack',
+  toastPulled: 'Image "{ref}" pulled.',
+  toastPruned: 'Unused images pruned.',
+  toastImageRemoved: 'Docker image removed.',
+  toastContainerRemoved: 'Container "{name}" removed.',
+  toastContainerStarted: 'Container "{name}" started.',
+  toastContainerStopped: 'Container "{name}" stopped.',
+  toastContainerRestarted: 'Container "{name}" restarted.',
   categories: {
     all: 'All',
     proxy: 'Proxy & Web',
@@ -144,6 +158,13 @@ const FA: DockerPanelStrings = {
   created: 'ایجادشده',
   usedBy: 'مصرف توسط',
   stackLabel: 'استک',
+  toastPulled: 'ایمیج «{ref}» دانلود شد.',
+  toastPruned: 'ایمیج‌های بلااستفاده پاک‌سازی شدند.',
+  toastImageRemoved: 'ایمیج داکر حذف شد.',
+  toastContainerRemoved: 'کانتینر «{name}» حذف شد.',
+  toastContainerStarted: 'کانتینر «{name}» اجرا شد.',
+  toastContainerStopped: 'کانتینر «{name}» متوقف شد.',
+  toastContainerRestarted: 'کانتینر «{name}» ری‌استارت شد.',
   categories: {
     all: 'همه',
     proxy: 'پراکسی و وب',
@@ -195,6 +216,13 @@ const ZH: DockerPanelStrings = {
   size: '大小',
   created: '创建时间',
   usedBy: '使用者',
+  toastPulled: '已拉取镜像「{ref}」。',
+  toastPruned: '已清理未使用的镜像。',
+  toastImageRemoved: '已删除 Docker 镜像。',
+  toastContainerRemoved: '已删除容器「{name}」。',
+  toastContainerStarted: '已启动容器「{name}」。',
+  toastContainerStopped: '已停止容器「{name}」。',
+  toastContainerRestarted: '已重启容器「{name}」。',
   categories: {
     all: '全部',
     proxy: '代理与 Web',
@@ -233,6 +261,13 @@ const PT: DockerPanelStrings = {
   removeImageTitle: 'Remover Imagem Docker',
   noImages: 'Nenhuma imagem Docker encontrada.',
   refresh: 'Atualizar',
+  toastPulled: 'Imagem "{ref}" baixada.',
+  toastPruned: 'Imagens sem uso removidas.',
+  toastImageRemoved: 'Imagem Docker removida.',
+  toastContainerRemoved: 'Contêiner "{name}" removido.',
+  toastContainerStarted: 'Contêiner "{name}" iniciado.',
+  toastContainerStopped: 'Contêiner "{name}" parado.',
+  toastContainerRestarted: 'Contêiner "{name}" reiniciado.',
   categories: {
     all: 'Todos',
     proxy: 'Proxy & Web',
@@ -271,6 +306,13 @@ const ES: DockerPanelStrings = {
   removeImageTitle: 'Eliminar Imagen Docker',
   noImages: 'No se encontraron imágenes Docker.',
   refresh: 'Actualizar',
+  toastPulled: 'Imagen "{ref}" descargada.',
+  toastPruned: 'Imágenes sin uso limpiadas.',
+  toastImageRemoved: 'Imagen Docker eliminada.',
+  toastContainerRemoved: 'Contenedor "{name}" eliminado.',
+  toastContainerStarted: 'Contenedor "{name}" iniciado.',
+  toastContainerStopped: 'Contenedor "{name}" detenido.',
+  toastContainerRestarted: 'Contenedor "{name}" reiniciado.',
   categories: {
     all: 'Todos',
     proxy: 'Proxy y Web',
@@ -307,6 +349,13 @@ const DE: DockerPanelStrings = {
   removeImageTitle: 'Docker-Image entfernen',
   noImages: 'Keine Docker-Images gefunden.',
   refresh: 'Aktualisieren',
+  toastPulled: 'Image "{ref}" geladen.',
+  toastPruned: 'Ungenutzte Images bereinigt.',
+  toastImageRemoved: 'Docker-Image entfernt.',
+  toastContainerRemoved: 'Container "{name}" entfernt.',
+  toastContainerStarted: 'Container "{name}" gestartet.',
+  toastContainerStopped: 'Container "{name}" gestoppt.',
+  toastContainerRestarted: 'Container "{name}" neu gestartet.',
   categories: {
     all: 'Alle',
     proxy: 'Proxy & Web',
@@ -343,6 +392,13 @@ const FR: DockerPanelStrings = {
   removeImageTitle: "Supprimer l'image Docker",
   noImages: 'Aucune image Docker trouvée.',
   refresh: 'Actualiser',
+  toastPulled: 'Image « {ref} » téléchargée.',
+  toastPruned: 'Images inutilisées nettoyées.',
+  toastImageRemoved: 'Image Docker supprimée.',
+  toastContainerRemoved: 'Conteneur « {name} » supprimé.',
+  toastContainerStarted: 'Conteneur « {name} » démarré.',
+  toastContainerStopped: 'Conteneur « {name} » arrêté.',
+  toastContainerRestarted: 'Conteneur « {name} » redémarré.',
   categories: {
     all: 'Tout',
     proxy: 'Proxy & Web',
@@ -379,6 +435,13 @@ const JA: DockerPanelStrings = {
   removeImageTitle: 'Dockerイメージを削除',
   noImages: 'Dockerイメージが見つかりません。',
   refresh: '更新',
+  toastPulled: 'イメージ「{ref}」を取得しました。',
+  toastPruned: '未使用イメージを整理しました。',
+  toastImageRemoved: 'Dockerイメージを削除しました。',
+  toastContainerRemoved: 'コンテナ「{name}」を削除しました。',
+  toastContainerStarted: 'コンテナ「{name}」を起動しました。',
+  toastContainerStopped: 'コンテナ「{name}」を停止しました。',
+  toastContainerRestarted: 'コンテナ「{name}」を再起動しました。',
   categories: {
     all: 'すべて',
     proxy: 'プロキシ・Web',
@@ -415,6 +478,13 @@ const RU: DockerPanelStrings = {
   removeImageTitle: 'Удалить образ Docker',
   noImages: 'Образы Docker не найдены.',
   refresh: 'Обновить',
+  toastPulled: 'Образ «{ref}» загружен.',
+  toastPruned: 'Неиспользуемые образы очищены.',
+  toastImageRemoved: 'Образ Docker удалён.',
+  toastContainerRemoved: 'Контейнер «{name}» удалён.',
+  toastContainerStarted: 'Контейнер «{name}» запущен.',
+  toastContainerStopped: 'Контейнер «{name}» остановлен.',
+  toastContainerRestarted: 'Контейнер «{name}» перезапущен.',
   categories: {
     all: 'Все',
     proxy: 'Прокси и Web',
@@ -451,6 +521,13 @@ const KO: DockerPanelStrings = {
   removeImageTitle: 'Docker 이미지 삭제',
   noImages: 'Docker 이미지가 없습니다.',
   refresh: '새로고침',
+  toastPulled: '이미지 "{ref}"을(를) 받았습니다.',
+  toastPruned: '미사용 이미지를 정리했습니다.',
+  toastImageRemoved: 'Docker 이미지가 삭제되었습니다.',
+  toastContainerRemoved: '컨테이너 "{name}"이(가) 삭제되었습니다.',
+  toastContainerStarted: '컨테이너 "{name}"이(가) 시작되었습니다.',
+  toastContainerStopped: '컨테이너 "{name}"이(가) 중지되었습니다.',
+  toastContainerRestarted: '컨테이너 "{name}"이(가) 재시작되었습니다.',
   categories: {
     all: '전체',
     proxy: '프록시 및 웹',
@@ -487,6 +564,13 @@ const ID: DockerPanelStrings = {
   removeImageTitle: 'Hapus Image Docker',
   noImages: 'Tidak ada image Docker ditemukan.',
   refresh: 'Muat Ulang',
+  toastPulled: 'Image "{ref}" berhasil diunduh.',
+  toastPruned: 'Image tidak terpakai dibersihkan.',
+  toastImageRemoved: 'Image Docker dihapus.',
+  toastContainerRemoved: 'Kontainer "{name}" dihapus.',
+  toastContainerStarted: 'Kontainer "{name}" dijalankan.',
+  toastContainerStopped: 'Kontainer "{name}" dihentikan.',
+  toastContainerRestarted: 'Kontainer "{name}" dimulai ulang.',
   categories: {
     all: 'Semua',
     proxy: 'Proxy & Web',

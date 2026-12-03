@@ -56,6 +56,14 @@ export interface DomainsStrings {
   cancel: string;
   attachDomainBtn: string;
   copied: string;
+  toastProxySaved: string;
+  toastSiteEnabled: string;
+  toastSiteDisabled: string;
+  toastSiteDeleted: string;
+  toastSslReady: string;
+  toastAutoRenewOn: string;
+  toastAutoRenewOff: string;
+  toastStackInstalled: string;
 }
 
 const EN: DomainsStrings = {
@@ -113,6 +121,14 @@ const EN: DomainsStrings = {
   cancel: 'Cancel',
   attachDomainBtn: 'Domain',
   copied: 'Copied',
+  toastProxySaved: 'Proxy saved for "{domain}".',
+  toastSiteEnabled: 'Domain "{domain}" enabled.',
+  toastSiteDisabled: 'Domain "{domain}" disabled.',
+  toastSiteDeleted: 'Domain "{domain}" deleted.',
+  toastSslReady: 'SSL certificate ready for "{domain}".',
+  toastAutoRenewOn: 'Auto-renew enabled for "{domain}".',
+  toastAutoRenewOff: 'Auto-renew disabled for "{domain}".',
+  toastStackInstalled: 'Nginx & Certbot installed.',
 };
 
 const FA: DomainsStrings = {
@@ -170,6 +186,14 @@ const FA: DomainsStrings = {
   cancel: 'انصراف',
   attachDomainBtn: 'اتصال دامنه',
   copied: 'کپی شد',
+  toastProxySaved: 'پراکسی دامنه «{domain}» ثبت و اعمال شد.',
+  toastSiteEnabled: 'دامنه «{domain}» فعال شد.',
+  toastSiteDisabled: 'دامنه «{domain}» غیرفعال شد.',
+  toastSiteDeleted: 'کانفیگ دامنه «{domain}» حذف شد.',
+  toastSslReady: 'گواهی SSL برای «{domain}» آماده شد.',
+  toastAutoRenewOn: 'تمدید خودکار «{domain}» روشن شد.',
+  toastAutoRenewOff: 'تمدید خودکار «{domain}» خاموش شد.',
+  toastStackInstalled: 'Nginx و Certbot نصب شدند.',
 };
 
 const ZH: DomainsStrings = {
@@ -192,16 +216,24 @@ const ZH: DomainsStrings = {
   attachDomainBtn: '绑定域名',
   cancel: '取消',
   confirm: '确认',
+  toastProxySaved: '已保存域名「{domain}」的代理配置。',
+  toastSiteEnabled: '已启用域名「{domain}」。',
+  toastSiteDisabled: '已停用域名「{domain}」。',
+  toastSiteDeleted: '已删除域名「{domain}」。',
+  toastSslReady: '域名「{domain}」的 SSL 证书已就绪。',
+  toastAutoRenewOn: '已开启「{domain}」自动续期。',
+  toastAutoRenewOff: '已关闭「{domain}」自动续期。',
+  toastStackInstalled: 'Nginx 与 Certbot 安装完成。',
 };
 
-const PT: DomainsStrings = { ...EN, tabLabel: 'Domínios & SSL', addDomain: 'Adicionar Domínio', refresh: 'Atualizar', daysLeft: 'dias restantes', issueSsl: 'Emitir SSL', renewSsl: 'Renovar SSL', attachDomainBtn: 'Domínio', cancel: 'Cancelar', confirm: 'Confirmar' };
-const ES: DomainsStrings = { ...EN, tabLabel: 'Dominios y SSL', addDomain: 'Agregar Dominio', refresh: 'Actualizar', daysLeft: 'días restantes', issueSsl: 'Emitir SSL', renewSsl: 'Renovar SSL', attachDomainBtn: 'Dominio', cancel: 'Cancelar', confirm: 'Confirmar' };
-const DE: DomainsStrings = { ...EN, tabLabel: 'Domains & SSL', addDomain: 'Domain hinzufügen', refresh: 'Aktualisieren', daysLeft: 'Tage übrig', issueSsl: 'SSL ausstellen', renewSsl: 'SSL erneuern', attachDomainBtn: 'Domain', cancel: 'Abbrechen', confirm: 'Bestätigen' };
-const FR: DomainsStrings = { ...EN, tabLabel: 'Domaines & SSL', addDomain: 'Ajouter un domaine', refresh: 'Actualiser', daysLeft: 'jours restants', issueSsl: 'Émettre SSL', renewSsl: 'Renouveler SSL', attachDomainBtn: 'Domaine', cancel: 'Annuler', confirm: 'Confirmer' };
-const JA: DomainsStrings = { ...EN, tabLabel: 'ドメイン & SSL', addDomain: 'ドメイン追加', refresh: '更新', daysLeft: '日残り', issueSsl: 'SSL発行', renewSsl: 'SSL更新', attachDomainBtn: 'ドメイン', cancel: 'キャンセル', confirm: '確認' };
-const RU: DomainsStrings = { ...EN, tabLabel: 'Домены и SSL', addDomain: 'Добавить домен', refresh: 'Обновить', daysLeft: 'дн. осталось', issueSsl: 'Выпустить SSL', renewSsl: 'Продлить SSL', attachDomainBtn: 'Домен', cancel: 'Отмена', confirm: 'Подтвердить' };
-const KO: DomainsStrings = { ...EN, tabLabel: '도메인 & SSL', addDomain: '도메인 추가', refresh: '새로고침', daysLeft: '일 남음', issueSsl: 'SSL 발급', renewSsl: 'SSL 갱신', attachDomainBtn: '도메인', cancel: '취소', confirm: '확인' };
-const ID: DomainsStrings = { ...EN, tabLabel: 'Domain & SSL', addDomain: 'Tambah Domain', refresh: 'Muat Ulang', daysLeft: 'hari tersisa', issueSsl: 'Terbitkan SSL', renewSsl: 'Perbarui SSL', attachDomainBtn: 'Domain', cancel: 'Batal', confirm: 'Konfirmasi' };
+const PT: DomainsStrings = { ...EN, tabLabel: 'Domínios & SSL', addDomain: 'Adicionar Domínio', refresh: 'Atualizar', daysLeft: 'dias restantes', issueSsl: 'Emitir SSL', renewSsl: 'Renovar SSL', attachDomainBtn: 'Domínio', cancel: 'Cancelar', confirm: 'Confirmar', toastProxySaved: 'Proxy salvo para "{domain}".', toastSiteEnabled: 'Domínio "{domain}" ativado.', toastSiteDisabled: 'Domínio "{domain}" desativado.', toastSiteDeleted: 'Domínio "{domain}" removido.', toastSslReady: 'SSL pronto para "{domain}".', toastAutoRenewOn: 'Renovação automática ativada para "{domain}".', toastAutoRenewOff: 'Renovação automática desativada para "{domain}".', toastStackInstalled: 'Nginx e Certbot instalados.' };
+const ES: DomainsStrings = { ...EN, tabLabel: 'Dominios y SSL', addDomain: 'Agregar Dominio', refresh: 'Actualizar', daysLeft: 'días restantes', issueSsl: 'Emitir SSL', renewSsl: 'Renovar SSL', attachDomainBtn: 'Dominio', cancel: 'Cancelar', confirm: 'Confirmar', toastProxySaved: 'Proxy guardado para "{domain}".', toastSiteEnabled: 'Dominio "{domain}" activado.', toastSiteDisabled: 'Dominio "{domain}" desactivado.', toastSiteDeleted: 'Dominio "{domain}" eliminado.', toastSslReady: 'SSL listo para "{domain}".', toastAutoRenewOn: 'Renovación automática activada para "{domain}".', toastAutoRenewOff: 'Renovación automática desactivada para "{domain}".', toastStackInstalled: 'Nginx y Certbot instalados.' };
+const DE: DomainsStrings = { ...EN, tabLabel: 'Domains & SSL', addDomain: 'Domain hinzufügen', refresh: 'Aktualisieren', daysLeft: 'Tage übrig', issueSsl: 'SSL ausstellen', renewSsl: 'SSL erneuern', attachDomainBtn: 'Domain', cancel: 'Abbrechen', confirm: 'Bestätigen', toastProxySaved: 'Proxy für "{domain}" gespeichert.', toastSiteEnabled: 'Domain "{domain}" aktiviert.', toastSiteDisabled: 'Domain "{domain}" deaktiviert.', toastSiteDeleted: 'Domain "{domain}" gelöscht.', toastSslReady: 'SSL-Zertifikat für "{domain}" bereit.', toastAutoRenewOn: 'Auto-Verlängerung für "{domain}" aktiviert.', toastAutoRenewOff: 'Auto-Verlängerung für "{domain}" deaktiviert.', toastStackInstalled: 'Nginx & Certbot installiert.' };
+const FR: DomainsStrings = { ...EN, tabLabel: 'Domaines & SSL', addDomain: 'Ajouter un domaine', refresh: 'Actualiser', daysLeft: 'jours restants', issueSsl: 'Émettre SSL', renewSsl: 'Renouveler SSL', attachDomainBtn: 'Domaine', cancel: 'Annuler', confirm: 'Confirmer', toastProxySaved: 'Proxy enregistré pour « {domain} ».', toastSiteEnabled: 'Domaine « {domain} » activé.', toastSiteDisabled: 'Domaine « {domain} » désactivé.', toastSiteDeleted: 'Domaine « {domain} » supprimé.', toastSslReady: 'Certificat SSL prêt pour « {domain} ».', toastAutoRenewOn: 'Renouvellement auto activé pour « {domain} ».', toastAutoRenewOff: 'Renouvellement auto désactivé pour « {domain} ».', toastStackInstalled: 'Nginx et Certbot installés.' };
+const JA: DomainsStrings = { ...EN, tabLabel: 'ドメイン & SSL', addDomain: 'ドメイン追加', refresh: '更新', daysLeft: '日残り', issueSsl: 'SSL発行', renewSsl: 'SSL更新', attachDomainBtn: 'ドメイン', cancel: 'キャンセル', confirm: '確認', toastProxySaved: '「{domain}」のプロキシを保存しました。', toastSiteEnabled: '「{domain}」を有効にしました。', toastSiteDisabled: '「{domain}」を無効にしました。', toastSiteDeleted: '「{domain}」を削除しました。', toastSslReady: '「{domain}」のSSL証明書が準備完了しました。', toastAutoRenewOn: '「{domain}」の自動更新をオンにしました。', toastAutoRenewOff: '「{domain}」の自動更新をオフにしました。', toastStackInstalled: 'NginxとCertbotをインストールしました。' };
+const RU: DomainsStrings = { ...EN, tabLabel: 'Домены и SSL', addDomain: 'Добавить домен', refresh: 'Обновить', daysLeft: 'дн. осталось', issueSsl: 'Выпустить SSL', renewSsl: 'Продлить SSL', attachDomainBtn: 'Домен', cancel: 'Отмена', confirm: 'Подтвердить', toastProxySaved: 'Прокси для «{domain}» сохранён.', toastSiteEnabled: 'Домен «{domain}» включён.', toastSiteDisabled: 'Домен «{domain}» отключён.', toastSiteDeleted: 'Домен «{domain}» удалён.', toastSslReady: 'SSL-сертификат для «{domain}» готов.', toastAutoRenewOn: 'Автопродление для «{domain}» включено.', toastAutoRenewOff: 'Автопродление для «{domain}» отключено.', toastStackInstalled: 'Nginx и Certbot установлены.' };
+const KO: DomainsStrings = { ...EN, tabLabel: '도메인 & SSL', addDomain: '도메인 추가', refresh: '새로고침', daysLeft: '일 남음', issueSsl: 'SSL 발급', renewSsl: 'SSL 갱신', attachDomainBtn: '도메인', cancel: '취소', confirm: '확인', toastProxySaved: '"{domain}" 프록시가 저장되었습니다.', toastSiteEnabled: '"{domain}" 도메인이 활성화되었습니다.', toastSiteDisabled: '"{domain}" 도메인이 비활성화되었습니다.', toastSiteDeleted: '"{domain}" 도메인이 삭제되었습니다.', toastSslReady: '"{domain}" SSL 인증서가 준비되었습니다.', toastAutoRenewOn: '"{domain}" 자동 갱신이 켜졌습니다.', toastAutoRenewOff: '"{domain}" 자동 갱신이 꺼졌습니다.', toastStackInstalled: 'Nginx와 Certbot이 설치되었습니다.' };
+const ID: DomainsStrings = { ...EN, tabLabel: 'Domain & SSL', addDomain: 'Tambah Domain', refresh: 'Muat Ulang', daysLeft: 'hari tersisa', issueSsl: 'Terbitkan SSL', renewSsl: 'Perbarui SSL', attachDomainBtn: 'Domain', cancel: 'Batal', confirm: 'Konfirmasi', toastProxySaved: 'Proxy untuk "{domain}" disimpan.', toastSiteEnabled: 'Domain "{domain}" diaktifkan.', toastSiteDisabled: 'Domain "{domain}" dinonaktifkan.', toastSiteDeleted: 'Domain "{domain}" dihapus.', toastSslReady: 'Sertifikat SSL siap untuk "{domain}".', toastAutoRenewOn: 'Perpanjangan otomatis aktif untuk "{domain}".', toastAutoRenewOff: 'Perpanjangan otomatis nonaktif untuk "{domain}".', toastStackInstalled: 'Nginx & Certbot terpasang.' };
 
 const DOMAINS_I18N: Record<string, DomainsStrings> = {
   en: EN,

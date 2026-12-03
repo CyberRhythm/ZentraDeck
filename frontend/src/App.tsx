@@ -100,6 +100,7 @@ const PtyTerminal = lazy(() => import('./PtyTerminal'));
 import { getPtyStrings } from './ptyI18n';
 import SftpManager from './SftpManager';
 import DockerPanel from './DockerPanel';
+import { getDockerStrings } from './dockerI18n';
 import DomainsPanel from './DomainsPanel';
 import { getDomainsStrings } from './domainsI18n';
 import { getAlertStrings } from './alertI18n';
@@ -120,7 +121,7 @@ import { getSecurityCronStrings } from './securityCronI18n';
 const BroadcastSnippetsModal = lazy(() => import('./BroadcastSnippetsModal'));
 import { getBroadcastStrings } from './broadcastI18n';
 import { describeProcess, describeService, describeTerminalCommand, getLogsModalStrings } from './linuxKnowledge';
-import { explainConnectionError, getErrorTechLabel, isHostKeyMismatchError, getHostKeyResetStrings } from './errorExplain';
+import { explainConnectionError, getErrorTechLabel, isHostKeyMismatchError, getHostKeyResetStrings, parseHostKeyMismatchDetails } from './errorExplain';
 import { HELP_TOOLTIPS } from './helpTooltips';
 import { DONATION_WALLETS } from './wallets';
 
@@ -895,8 +896,21 @@ export default function App() {
     setBusyAction(`dkr:${containerId}:${action}`);
     try {
       const res = await ControlDocker(selectedServer.id, containerId, action);
-      pushToast(res.success ? 'success' : 'error', res.message);
-      if (res.success) await refreshSelectedMetrics();
+      if (res.success) {
+        const ds = getDockerStrings(lang);
+        const target = containers.find((c) => c.id === containerId || c.name === containerId);
+        const cName = target?.name || containerId.slice(0, 12);
+        const tmpl =
+          action === 'start'
+            ? ds.toastContainerStarted
+            : action === 'stop'
+            ? ds.toastContainerStopped
+            : ds.toastContainerRestarted;
+        pushToast('success', tmpl.replace('{name}', cName));
+        await refreshSelectedMetrics();
+      } else {
+        pushToast('error', res.message);
+      }
     } catch (err) {
       pushToast('error', String(err));
     } finally {
@@ -1368,7 +1382,7 @@ export default function App() {
                                 type="button"
                                 disabled={trustingHostKey}
                                 onClick={handleTrustSelectedHostKey}
-                                className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/20 px-3.5 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/30 disabled:opacity-50"
+                                className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-slate-950 shadow transition hover:bg-amber-300 disabled:opacity-50"
                               >
                                 <RefreshCw className={`h-3.5 w-3.5 ${trustingHostKey ? 'animate-spin' : ''}`} />
                                 {trustingHostKey ? hks.trusting : hks.trustBtn}
@@ -3431,7 +3445,67 @@ export default function App() {
 
               {testResult && (() => {
                 const isHostKeyErr = !testResult.success && isHostKeyMismatchError(testResult.message);
-                const hks = getHostKeyResetStrings(lang);
+                if (isHostKeyErr) {
+                  const hks = getHostKeyResetStrings(lang);
+                  const details = parseHostKeyMismatchDetails(testResult.message);
+                  return (
+                    <div className="space-y-3 rounded-2xl border border-amber-400/35 bg-amber-500/10 p-4 text-xs">
+                      <div className="flex items-start gap-2.5">
+                        <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-amber-400/35 bg-amber-500/20 text-amber-300">
+                          <Shield className="h-4 w-4" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-bold text-amber-200">{hks.title}</div>
+                          <p className="mt-1 text-[11px] leading-relaxed text-slate-200">
+                            {hks.desc}
+                          </p>
+                        </div>
+                      </div>
+
+                      {details.fingerprint && (
+                        <div className="rounded-xl border border-white/10 bg-slate-950/75 px-3 py-2">
+                          <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400">
+                            <span>{hks.fingerprintLabel}</span>
+                            {details.keyType && (
+                              <span dir="ltr" className="font-mono text-amber-300/90">
+                                {details.keyType}
+                              </span>
+                            )}
+                          </div>
+                          <code
+                            dir="ltr"
+                            className="mt-1 block break-all font-mono text-[11px] text-cyan-200"
+                          >
+                            {details.fingerprint}
+                          </code>
+                        </div>
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={trustingHostKey || testingConn}
+                        onClick={handleTrustHostKeyInModal}
+                        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-slate-950 shadow-md transition hover:bg-amber-300 disabled:opacity-50"
+                      >
+                        <RefreshCw className={`h-3.5 w-3.5 ${trustingHostKey ? 'animate-spin' : ''}`} />
+                        <span>{trustingHostKey ? hks.trusting : hks.trustBtn}</span>
+                      </button>
+
+                      <details className="text-[11px] text-slate-400">
+                        <summary className="cursor-pointer select-none hover:text-slate-200">
+                          {hks.techDetails}
+                        </summary>
+                        <div
+                          dir="ltr"
+                          className="mt-1.5 break-all rounded-lg bg-black/40 p-2 font-mono text-[10px] leading-relaxed text-slate-300"
+                        >
+                          {testResult.message}
+                        </div>
+                      </details>
+                    </div>
+                  );
+                }
+
                 return (
                   <div
                     className={`rounded-xl border px-3.5 py-2.5 text-xs ${
@@ -3453,19 +3527,6 @@ export default function App() {
                         {testResult.message}
                       </span>
                     </div>
-                    {isHostKeyErr && (
-                      <div className="mt-2.5 flex justify-end">
-                        <button
-                          type="button"
-                          disabled={trustingHostKey || testingConn}
-                          onClick={handleTrustHostKeyInModal}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/30 disabled:opacity-50"
-                        >
-                          <RefreshCw className={`h-3.5 w-3.5 ${trustingHostKey ? 'animate-spin' : ''}`} />
-                          {trustingHostKey ? hks.trusting : hks.trustBtn}
-                        </button>
-                      </div>
-                    )}
                   </div>
                 );
               })()}
