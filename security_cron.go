@@ -128,6 +128,8 @@ SSH_PORT=$(echo "$SSHD_CFG" | grep -iE "^Port[[:space:]]+" | tail -n 1 | awk "{p
 echo "ROOT=${ROOT_LOGIN:-default}"
 echo "PASS=${PASS_AUTH:-default}"
 echo "PORT=${SSH_PORT:-22}"
+SSHD_VER=$(sshd -V 2>&1 | head -n 1 || ssh -V 2>&1 | head -n 1 || true)
+echo "VER=${SSHD_VER:-unknown}"
 
 echo "===F2B==="
 if systemctl is-active --quiet fail2ban 2>/dev/null || pgrep -x fail2ban-server >/dev/null 2>&1; then
@@ -181,43 +183,73 @@ fi
 	sec := splitHistorySections(out)
 	score := 0
 
-	// 1. SSH Root Login (20 pts)
+	// 1. SSH Root Login (15 pts)
 	rootVal := parseKVLine(sec["SSH"], "ROOT")
 	rootLower := strings.ToLower(rootVal)
 	if rootLower == "no" || rootLower == "prohibit-password" || rootLower == "without-password" {
-		score += 20
+		score += 15
 		rep.Checks = append(rep.Checks, SecurityCheckItem{
-			ID: "ssh_root", Status: "pass", Points: 20, MaxPts: 20, Value: rootVal,
+			ID: "ssh_root", Status: "pass", Points: 15, MaxPts: 15, Value: rootVal,
 		})
 	} else if rootLower == "default" || rootLower == "" {
-		score += 12
+		score += 9
 		rep.Checks = append(rep.Checks, SecurityCheckItem{
-			ID: "ssh_root", Status: "warn", Points: 12, MaxPts: 20, Value: "default",
+			ID: "ssh_root", Status: "warn", Points: 9, MaxPts: 15, Value: "default",
 			FixHint: "Set PermitRootLogin prohibit-password (or no) in /etc/ssh/sshd_config",
 		})
 	} else {
 		rep.Checks = append(rep.Checks, SecurityCheckItem{
-			ID: "ssh_root", Status: "fail", Points: 0, MaxPts: 20, Value: rootVal,
+			ID: "ssh_root", Status: "fail", Points: 0, MaxPts: 15, Value: rootVal,
 			FixHint: "Set PermitRootLogin no in /etc/ssh/sshd_config && systemctl reload sshd",
 		})
 	}
 
-	// 2. SSH Password Auth (20 pts)
+	// 2. SSH Password Auth (15 pts)
 	passVal := parseKVLine(sec["SSH"], "PASS")
 	passLower := strings.ToLower(passVal)
 	if passLower == "no" {
-		score += 20
+		score += 15
 		rep.Checks = append(rep.Checks, SecurityCheckItem{
-			ID: "ssh_pass", Status: "pass", Points: 20, MaxPts: 20, Value: "disabled (key-only)",
+			ID: "ssh_pass", Status: "pass", Points: 15, MaxPts: 15, Value: "disabled (key-only)",
 		})
 	} else {
-		score += 5
+		score += 4
 		rep.Checks = append(rep.Checks, SecurityCheckItem{
-			ID: "ssh_pass", Status: "warn", Points: 5, MaxPts: 20, Value: passVal,
+			ID: "ssh_pass", Status: "warn", Points: 4, MaxPts: 15, Value: passVal,
 			FixHint: "Use SSH keys and set PasswordAuthentication no in /etc/ssh/sshd_config",
 		})
 	}
 
+	// 2b. Post-Quantum SSH KEX Readiness (10 pts)
+	sshVerRaw := parseKVLine(sec["SSH"], "VER")
+	a.mu.Lock()
+	var bannerVer string
+	if cli, ok := a.clients[cfg.ID]; ok && cli != nil {
+		bannerVer = string(cli.ServerVersion())
+	}
+	a.mu.Unlock()
+	verSource := sshVerRaw
+	if _, _, ok := parseOpenSSHVersion(verSource); !ok && bannerVer != "" {
+		verSource = bannerVer
+	}
+	verLabel := "OpenSSH"
+	if maj, min, ok := parseOpenSSHVersion(verSource); ok {
+		verLabel = fmt.Sprintf("OpenSSH %d.%d", maj, min)
+	}
+	if cfg.RequirePostQuantum || isOpenSSHPQCapable(verSource) {
+		score += 10
+		rep.Checks = append(rep.Checks, SecurityCheckItem{
+			ID: "ssh_pq", Status: "pass", Points: 10, MaxPts: 10,
+			Value: fmt.Sprintf("%s (%s)", kexMLKEM768X25519, verLabel),
+		})
+	} else {
+		score += 4
+		rep.Checks = append(rep.Checks, SecurityCheckItem{
+			ID: "ssh_pq", Status: "warn", Points: 4, MaxPts: 10,
+			Value:   fmt.Sprintf("classic %s (%s)", kexCurve25519, verLabel),
+			FixHint: "Upgrade to OpenSSH 9.9+ (built-in on Ubuntu 25.04+/26.04 LTS, Debian 13, Fedora, Arch) for hybrid mlkem768x25519-sha256",
+		})
+	}
 	// 3. Fail2ban (15 pts)
 	f2b := parseKVLine(sec["F2B"], "ACTIVE") == "1"
 	if f2b {
@@ -390,8 +422,9 @@ func buildDemoSecurityAudit(cfg ServerConfig) SecurityAuditReport {
 			Grade:       "A",
 			GeneratedAt: now.Format("2006-01-02 15:04:05"),
 			Checks: []SecurityCheckItem{
-				{ID: "ssh_root", Status: "pass", Points: 20, MaxPts: 20, Value: "no"},
-				{ID: "ssh_pass", Status: "pass", Points: 20, MaxPts: 20, Value: "disabled (key-only)"},
+				{ID: "ssh_root", Status: "pass", Points: 15, MaxPts: 15, Value: "no"},
+				{ID: "ssh_pass", Status: "pass", Points: 15, MaxPts: 15, Value: "disabled (key-only)"},
+				{ID: "ssh_pq", Status: "pass", Points: 10, MaxPts: 10, Value: "mlkem768x25519-sha256 (OpenSSH 10.2)"},
 				{ID: "fail2ban", Status: "pass", Points: 15, MaxPts: 15, Value: "active"},
 				{ID: "firewall", Status: "pass", Points: 15, MaxPts: 15, Value: "ufw"},
 				{ID: "updates", Status: "warn", Points: 10, MaxPts: 15, Value: "1 pending", FixHint: "sudo apt update && sudo apt upgrade -y"},
@@ -404,12 +437,13 @@ func buildDemoSecurityAudit(cfg ServerConfig) SecurityAuditReport {
 	}
 	return SecurityAuditReport{
 		ServerID:    cfg.ID,
-		Score:       72,
+		Score:       70,
 		Grade:       "C",
 		GeneratedAt: now.Format("2006-01-02 15:04:05"),
 		Checks: []SecurityCheckItem{
-			{ID: "ssh_root", Status: "pass", Points: 20, MaxPts: 20, Value: "prohibit-password"},
-			{ID: "ssh_pass", Status: "warn", Points: 5, MaxPts: 20, Value: "yes", FixHint: "Set PasswordAuthentication no in /etc/ssh/sshd_config"},
+			{ID: "ssh_root", Status: "pass", Points: 15, MaxPts: 15, Value: "prohibit-password"},
+			{ID: "ssh_pass", Status: "warn", Points: 4, MaxPts: 15, Value: "yes", FixHint: "Set PasswordAuthentication no in /etc/ssh/sshd_config"},
+			{ID: "ssh_pq", Status: "warn", Points: 4, MaxPts: 10, Value: "classic curve25519 (OpenSSH 9.6)", FixHint: "Upgrade to OpenSSH 9.9+ (built-in on Ubuntu 25.04+/26.04 LTS, Debian 13, Fedora, Arch) for hybrid mlkem768x25519-sha256"},
 			{ID: "fail2ban", Status: "pass", Points: 15, MaxPts: 15, Value: "active"},
 			{ID: "firewall", Status: "pass", Points: 15, MaxPts: 15, Value: "ufw"},
 			{ID: "updates", Status: "warn", Points: 10, MaxPts: 15, Value: "3 pending", FixHint: "sudo apt update && sudo apt upgrade -y"},

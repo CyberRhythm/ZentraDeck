@@ -78,6 +78,14 @@ export function ExportServersSelected(arg1, arg2, arg3) {
   return window['go']['main']['App']['ExportServersSelected'](arg1, arg2, arg3);
 }
 
+export function ExportServersSelectedPQ(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['ExportServersSelectedPQ'](arg1, arg2, arg3, arg4);
+}
+
+export function GenerateVaultPQKeyPair() {
+  return window['go']['main']['App']['GenerateVaultPQKeyPair']();
+}
+
 export function GetDemoServers() {
   return window['go']['main']['App']['GetDemoServers']();
 }
@@ -142,6 +150,14 @@ export function ImportServersFromFile(arg1, arg2) {
   return window['go']['main']['App']['ImportServersFromFile'](arg1, arg2);
 }
 
+export function ImportServersFromFilePQ(arg1, arg2, arg3) {
+  return window['go']['main']['App']['ImportServersFromFilePQ'](arg1, arg2, arg3);
+}
+
+export function InspectVaultFile(arg1) {
+  return window['go']['main']['App']['InspectVaultFile'](arg1);
+}
+
 export function InstallDockerEngine(arg1) {
   return window['go']['main']['App']['InstallDockerEngine'](arg1);
 }
@@ -168,6 +184,14 @@ export function PickVaultExportPath() {
 
 export function PickVaultImportFile() {
   return window['go']['main']['App']['PickVaultImportFile']();
+}
+
+export function PickVaultPrivateKeyFile() {
+  return window['go']['main']['App']['PickVaultPrivateKeyFile']();
+}
+
+export function PickVaultPublicKeyFile() {
+  return window['go']['main']['App']['PickVaultPublicKeyFile']();
 }
 
 export function PruneDockerImages(arg1, arg2) {

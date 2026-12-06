@@ -1,3 +1,5 @@
+import { getPQStrings } from '../pqI18n';
+import QuantumIcon from '../QuantumIcon';
 import { useMemo, useState } from 'react';
 import {
   Activity,
@@ -400,6 +402,21 @@ export default function AtelierShell({
                       <span className="h-1.5 w-1.5 rounded-full bg-[#0f766e]" />
                       {labels.online} · {currentMetrics.latencyMs} ms
                     </span>
+                    {(() => {
+                      const pqT = getPQStrings(settings.language);
+                      const isPQ = !!(currentMetrics as any).isPostQuantum;
+                      const kex = (currentMetrics as any).sshKeyExchange || (isPQ ? 'mlkem768x25519-sha256' : 'curve25519-sha256');
+                      const sVer = (currentMetrics as any).sshServerVersion || '';
+                      return (
+                        <span
+                          title={isPQ ? pqT.sshPqTooltipActive(kex, sVer) : pqT.sshPqTooltipClassic(kex, sVer)}
+                          className={isPQ ? 'inline-flex items-center gap-1.5 rounded-full border border-violet-500/35 bg-violet-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-violet-700' : 'inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-700'}
+                        >
+                          <QuantumIcon className="h-3.5 w-3.5" active={isPQ} />
+                          {isPQ ? pqT.badgePqActive : pqT.badgeClassic}
+                        </span>
+                      );
+                    })()}
                   </div>
                   <p className="mt-1 font-mono text-xs text-[#666058]">
                     {settings.privacyMode

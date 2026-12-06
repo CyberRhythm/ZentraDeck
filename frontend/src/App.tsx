@@ -1,3 +1,5 @@
+import { getPQStrings } from './pqI18n';
+import QuantumIcon from './QuantumIcon';
 import { APP_VERSION, APP_VERSION_NUM } from './version';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -245,6 +247,7 @@ const emptyServerForm = (): main.ServerConfig =>
     group: 'Production',
     isDemo: false,
     useProxy: false,
+    requirePostQuantum: false,
     proxyHost: '127.0.0.1',
     proxyPort: 1080,
     proxyUser: '',
@@ -2841,6 +2844,23 @@ export default function App() {
                       {t.connecting}
                     </span>
                   )}
+                  {currentMetrics?.online && (() => {
+                    const pqT = getPQStrings(settings.language);
+                    const isPQ = !!(currentMetrics as any).isPostQuantum;
+                    const kex = (currentMetrics as any).sshKeyExchange || (isPQ ? 'mlkem768x25519-sha256' : 'curve25519-sha256');
+                    const sVer = (currentMetrics as any).sshServerVersion || '';
+                    return (
+                      <span
+                        title={isPQ ? pqT.sshPqTooltipActive(kex, sVer) : pqT.sshPqTooltipClassic(kex, sVer)}
+                        className={isPQ
+                          ? 'inline-flex items-center gap-1.5 rounded-full border border-violet-400/40 bg-gradient-to-r from-violet-500/20 via-fuchsia-500/15 to-cyan-500/20 px-2.5 py-0.5 text-xs font-semibold text-violet-200 shadow-[0_0_12px_rgba(167,139,250,0.22)]'
+                          : 'inline-flex items-center gap-1.5 rounded-full border border-amber-400/25 bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-200/90'}
+                      >
+                        <QuantumIcon className="h-3.5 w-3.5" active={isPQ} />
+                        {isPQ ? pqT.badgePqActive : pqT.badgeClassic}
+                      </span>
+                    );
+                  })()}
                 </div>
                 {currentMetrics?.online && (
                   <p className="mt-0.5 truncate text-xs text-slate-400">
@@ -3205,6 +3225,39 @@ export default function App() {
                   </div>
                 </>
               )}
+
+              {/* Post-Quantum SSH Anti-Downgrade Toggle */}
+              {(() => {
+                const pqT = getPQStrings(settings.language);
+                const strictPQ = !!(serverForm as any).requirePostQuantum;
+                return (
+                  <div className="rounded-2xl border border-violet-400/25 bg-gradient-to-br from-violet-950/35 via-slate-950/60 to-cyan-950/25 p-3">
+                    <label className="flex cursor-pointer items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 font-medium text-violet-100">
+                        <QuantumIcon className="h-4 w-4 shrink-0" active={true} />
+                        <span>{pqT.requirePqLabel}</span>
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={strictPQ}
+                        onChange={(e) =>
+                          setServerForm(
+                            main.ServerConfig.createFrom({
+                              ...serverForm,
+                              requirePostQuantum: e.target.checked,
+                            })
+                          )
+                        }
+                        className="h-4 w-4 accent-violet-400"
+                      />
+                    </label>
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-slate-300">{pqT.requirePqDesc}</p>
+                    <p className={strictPQ ? 'mt-1.5 rounded-lg border border-amber-400/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] leading-relaxed text-amber-200' : 'mt-1 text-[11px] leading-relaxed text-cyan-200/80'}>
+                      {strictPQ ? pqT.requirePqWarn : pqT.osSupportNote}
+                    </p>
+                  </div>
+                );
+              })()}
 
               {/* Optional SOCKS5 Proxy */}
               <div className="rounded-2xl border border-white/10 bg-slate-950/50 p-3">

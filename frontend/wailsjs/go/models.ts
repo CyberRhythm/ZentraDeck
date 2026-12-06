@@ -699,6 +699,9 @@ export namespace main {
 	    added: number;
 	    updated: number;
 	    cancelled: boolean;
+	    formatVersion: number;
+	    postQuantumMode: string;
+	    recommendUpgrade: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new ImportSummary(source);
@@ -709,6 +712,9 @@ export namespace main {
 	        this.added = source["added"];
 	        this.updated = source["updated"];
 	        this.cancelled = source["cancelled"];
+	        this.formatVersion = source["formatVersion"];
+	        this.postQuantumMode = source["postQuantumMode"];
+	        this.recommendUpgrade = source["recommendUpgrade"];
 	    }
 	}
 	export class OpenPort {
@@ -727,6 +733,26 @@ export namespace main {
 	        this.address = source["address"];
 	        this.port = source["port"];
 	        this.process = source["process"];
+	    }
+	}
+	export class PQKeyPairResult {
+	    publicKeyPath: string;
+	    privateKeyPath: string;
+	    fingerprint: string;
+	    algorithm: string;
+	    cancelled: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new PQKeyPairResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.publicKeyPath = source["publicKeyPath"];
+	        this.privateKeyPath = source["privateKeyPath"];
+	        this.fingerprint = source["fingerprint"];
+	        this.algorithm = source["algorithm"];
+	        this.cancelled = source["cancelled"];
 	    }
 	}
 	export class PTYStartResult {
@@ -961,6 +987,7 @@ export namespace main {
 	    hasPrivateKey: boolean;
 	    hasProxyPass: boolean;
 	    alertRules: AlertRules;
+	    requirePostQuantum: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new ServerConfig(source);
@@ -988,6 +1015,7 @@ export namespace main {
 	        this.hasPrivateKey = source["hasPrivateKey"];
 	        this.hasProxyPass = source["hasProxyPass"];
 	        this.alertRules = this.convertValues(source["alertRules"], AlertRules);
+	        this.requirePostQuantum = source["requirePostQuantum"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1086,6 +1114,9 @@ export namespace main {
 	    error: string;
 	    timestamp: string;
 	    latencyMs: number;
+	    sshKeyExchange: string;
+	    isPostQuantum: boolean;
+	    sshServerVersion: string;
 	    hostname: string;
 	    os: string;
 	    kernel: string;
@@ -1128,6 +1159,9 @@ export namespace main {
 	        this.error = source["error"];
 	        this.timestamp = source["timestamp"];
 	        this.latencyMs = source["latencyMs"];
+	        this.sshKeyExchange = source["sshKeyExchange"];
+	        this.isPostQuantum = source["isPostQuantum"];
+	        this.sshServerVersion = source["sshServerVersion"];
 	        this.hostname = source["hostname"];
 	        this.os = source["os"];
 	        this.kernel = source["kernel"];
@@ -1284,6 +1318,26 @@ export namespace main {
 	        this.type = source["type"];
 	        this.detail = source["detail"];
 	        this.time = source["time"];
+	    }
+	}
+	export class VaultFileInfo {
+	    valid: boolean;
+	    formatVersion: number;
+	    postQuantumMode: string;
+	    requiresPQKey: boolean;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new VaultFileInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.valid = source["valid"];
+	        this.formatVersion = source["formatVersion"];
+	        this.postQuantumMode = source["postQuantumMode"];
+	        this.requiresPQKey = source["requiresPQKey"];
+	        this.error = source["error"];
 	    }
 	}
 

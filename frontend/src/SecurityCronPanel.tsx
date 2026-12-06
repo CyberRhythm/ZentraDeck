@@ -1,3 +1,5 @@
+import { getPQStrings } from './pqI18n';
+import QuantumIcon from './QuantumIcon';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -40,12 +42,16 @@ interface SecurityCronPanelProps {
 
 type BuilderMode = 'minutes' | 'hours' | 'daily' | 'weekly' | 'reboot';
 
-function checkMeta(id: string, ts: SecurityCronStrings): { title: string; why: string } {
+function checkMeta(id: string, ts: SecurityCronStrings, lang = 'en'): { title: string; why: string } {
   switch (id) {
     case 'ssh_root':
       return { title: ts.chkSshRoot, why: ts.chkSshRootWhy };
     case 'ssh_pass':
       return { title: ts.chkSshPass, why: ts.chkSshPassWhy };
+    case 'ssh_pq': {
+      const pq = getPQStrings(lang);
+      return { title: pq.chkSshPqTitle, why: pq.chkSshPqWhy };
+    }
     case 'fail2ban':
       return { title: ts.chkFail2ban, why: ts.chkFail2banWhy };
     case 'firewall':
@@ -454,7 +460,7 @@ export default function SecurityCronPanel({ serverId, language, onToast }: Secur
                 </div>
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   {(audit.checks || []).map((c) => {
-                    const meta = checkMeta(c.id, ts);
+                    const meta = checkMeta(c.id, ts, language);
                     const icon =
                       c.status === 'pass' ? (
                         <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
@@ -475,7 +481,7 @@ export default function SecurityCronPanel({ serverId, language, onToast }: Secur
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2 font-bold text-white">
                               {icon}
-                              <span>{meta.title}</span>
+                              <span>{c.id === 'ssh_pq' && <QuantumIcon className="inline-block h-4 w-4 shrink-0 mr-1.5 align-text-bottom" active={c.status === 'pass'} />}{meta.title}</span>
                             </div>
                             <span dir="ltr" className="shrink-0 rounded-md bg-slate-950/60 px-2 py-0.5 font-mono text-[11px] font-bold text-slate-200">
                               {c.points}/{c.maxPts}

@@ -35,11 +35,17 @@ import {
   SendTestNotification,
   SFTPClearBackups,
   SFTPGetBackupStats,
-  ExportServersSelected,
-  ImportServersFromFile,
+  ExportServersSelectedPQ,
+  ImportServersFromFilePQ,
+  GenerateVaultPQKeyPair,
+  PickVaultPublicKeyFile,
+  PickVaultPrivateKeyFile,
+  InspectVaultFile,
   PickVaultExportPath,
   PickVaultImportFile,
 } from '../wailsjs/go/main/App';
+import { getPQStrings } from './pqI18n';
+import QuantumIcon from './QuantumIcon';
 import { main } from '../wailsjs/go/models';
 import { BrowserOpenURL } from '../wailsjs/runtime/runtime';
 import { LANGUAGES } from './i18n';
@@ -48,6 +54,10 @@ import AppearanceSettingsTab from './AppearanceSettingsTab';
 import { getV05Strings } from './v05I18n';
 
 function formatVaultErrorMessage(raw: unknown, lang: string): string {
+  const low = String(raw || '').toLowerCase();
+  if (low.includes('pq_key_required')) {
+    return getPQStrings(lang).errMissingRecoveryKey;
+  }
   const msg = String(raw || '').replace(/^Error:\s*/i, '').trim();
   const lower = msg.toLowerCase();
   if (lower.includes('wrong password') || lower.includes('corrupted') || lower.includes('decrypt')) {
@@ -248,7 +258,19 @@ export default function SettingsModal({
   const [importFilePath, setImportFilePath] = useState('');
   const [importPw, setImportPw] = useState('');
   const [showImportPw, setShowImportPw] = useState(false);
+  const pqT = getPQStrings(settings.language);
   const [backupBusy, setBackupBusy] = useState<'export' | 'import' | null>(null);
+  const [use3FactorPQ, setUse3FactorPQ] = useState(false);
+  const [exportPubKeyPath, setExportPubKeyPath] = useState('');
+  const [generatedKeyInfo, setGeneratedKeyInfo] = useState<{ fp: string; pub: string; priv: string } | null>(null);
+  const [importPrivKeyPath, setImportPrivKeyPath] = useState('');
+  const [importVaultInfo, setImportVaultInfo] = useState<{
+    valid: boolean;
+    formatVersion: number;
+    postQuantumMode: string;
+    requiresPQKey: boolean;
+    error?: string;
+  } | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -284,11 +306,63 @@ export default function SettingsModal({
     }
   };
 
+  const handleGeneratePQKeyPair = async () => {
+    try {
+      const res = await GenerateVaultPQKeyPair();
+      if (res && !res.cancelled && res.publicKeyPath) {
+        setExportPubKeyPath(res.publicKeyPath);
+        setUse3FactorPQ(true);
+        setGeneratedKeyInfo({
+          fp: res.fingerprint,
+          pub: res.publicKeyPath,
+          priv: res.privateKeyPath,
+        });
+        const msg = pqT.genKeypairSuccess(res.fingerprint);
+        setBackupFeedbackScope('export');
+        setBackupFeedback({ type: 'success', text: msg });
+        onToast('success', msg);
+      }
+    } catch (err) {
+      onToast('error', String(err));
+    }
+  };
+
+  const handlePickPubKey = async () => {
+    try {
+      const picked = await PickVaultPublicKeyFile();
+      if (picked && picked.trim()) {
+        setExportPubKeyPath(picked.trim());
+        setUse3FactorPQ(true);
+      }
+    } catch (err) {
+      onToast('error', String(err));
+    }
+  };
+
+  const handlePickPrivKey = async () => {
+    try {
+      const picked = await PickVaultPrivateKeyFile();
+      if (picked && picked.trim()) {
+        setImportPrivKeyPath(picked.trim());
+      }
+    } catch (err) {
+      onToast('error', String(err));
+    }
+  };
+
   const handlePickImportFile = async () => {
     try {
       const picked = await PickVaultImportFile();
       if (picked && picked.trim()) {
-        setImportFilePath(picked.trim());
+        const cleanPath = picked.trim();
+        setImportFilePath(cleanPath);
+        setImportPrivKeyPath('');
+        try {
+          const info = await InspectVaultFile(cleanPath);
+          setImportVaultInfo(info || null);
+        } catch {
+          setImportVaultInfo(null);
+        }
       }
     } catch (err) {
       onToast('error', String(err));
@@ -301,21 +375,27 @@ export default function SettingsModal({
       return;
     }
     if (!pwIsStrong) {
-      onToast(
-        'error',
-        v5.errWeakPassword
-      );
+      onToast('error', v5.errWeakPassword);
       return;
     }
     if (exportPw !== exportPwConfirm) {
       onToast('error', ts.passwordMismatch);
       return;
     }
+    if (use3FactorPQ && !exportPubKeyPath.trim()) {
+      onToast('error', pqT.noPubKeySelected);
+      return;
+    }
     setBackupFeedback(null);
     setBackupFeedbackScope('export');
     setBackupBusy('export');
     try {
-      const savedPath = await ExportServersSelected(selectedExportIds, exportPw, exportDestPath);
+      const savedPath = await ExportServersSelectedPQ(
+        selectedExportIds,
+        exportPw,
+        exportDestPath,
+        use3FactorPQ ? exportPubKeyPath : ''
+      );
       if (savedPath) {
         const msg = ts.exportDone.replace('{path}', savedPath);
         setBackupFeedback({ type: 'success', text: msg });
@@ -331,13 +411,19 @@ export default function SettingsModal({
     } finally {
       setBackupBusy(null);
     }
-  }, [selectedExportIds, pwIsStrong, exportPw, exportPwConfirm, exportDestPath, v5, onToast, ts]);
+  }, [selectedExportIds, pwIsStrong, exportPw, exportPwConfirm, exportDestPath, use3FactorPQ, exportPubKeyPath, pqT, v5, onToast, ts, settings.language]);
 
   const handleImportInventory = useCallback(async () => {
     if (!importFilePath.trim()) {
       setBackupFeedbackScope('import');
       setBackupFeedback({ type: 'error', text: v5.errPickVaultFile });
       onToast('error', v5.errPickVaultFile);
+      return;
+    }
+    if (importVaultInfo?.requiresPQKey && !importPrivKeyPath.trim()) {
+      setBackupFeedbackScope('import');
+      setBackupFeedback({ type: 'error', text: pqT.errMissingRecoveryKey });
+      onToast('error', pqT.errMissingRecoveryKey);
       return;
     }
     if (!importPw.trim()) {
@@ -350,15 +436,24 @@ export default function SettingsModal({
     setBackupFeedbackScope('import');
     setBackupBusy('import');
     try {
-      const summary = await ImportServersFromFile(importFilePath, importPw);
+      const summary = await ImportServersFromFilePQ(
+        importFilePath,
+        importPw,
+        importVaultInfo?.requiresPQKey ? importPrivKeyPath : ''
+      );
       if (summary && !summary.cancelled) {
-        const msg = ts.importDone
+        let msg = ts.importDone
           .replace('{a}', String(summary.added))
           .replace('{u}', String(summary.updated));
+        if (summary.recommendUpgrade) {
+          msg = msg + ' · ' + pqT.upgradeToV3Notice;
+        }
         setBackupFeedback({ type: 'success', text: msg });
         onToast('success', msg);
         setImportPw('');
         setImportFilePath('');
+        setImportPrivKeyPath('');
+        setImportVaultInfo(null);
         onServersImported();
       }
     } catch (err) {
@@ -368,12 +463,12 @@ export default function SettingsModal({
     } finally {
       setBackupBusy(null);
     }
-  }, [importFilePath, importPw, v5, onToast, ts, onServersImported]);
+  }, [importFilePath, importPw, importPrivKeyPath, importVaultInfo, pqT, v5, onToast, ts, onServersImported, settings.language]);
   const tabs: { id: SettingsTab; label: string; icon: ReactNode }[] = [
     { id: 'general', label: ts.tabGeneral, icon: <Sliders className="h-4 w-4" /> },
     { id: 'appearance', label: v5.tabAppearance, icon: <Palette className="h-4 w-4" /> },
     { id: 'sftp', label: ts.tabSftp, icon: <FolderArchive className="h-4 w-4" /> },
-    { id: 'backup', label: ts.tabBackup, icon: <Lock className="h-4 w-4" /> },
+    { id: 'backup', label: ts.tabBackup, icon: <QuantumIcon className="h-4 w-4" active={true} /> },
     { id: 'alerts', label: ts.tabAlerts, icon: <Bell className="h-4 w-4" /> },
     { id: 'about', label: ts.tabAbout, icon: <Info className="h-4 w-4" /> },
   ];
@@ -813,15 +908,16 @@ export default function SettingsModal({
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-2 font-semibold text-white">
-                        <FileKey2 className="h-4 w-4 text-cyan-400" />
+                        <QuantumIcon className="h-4 w-4 shrink-0" active={true} />
                         <span>{ts.backupExportTitle}</span>
                       </div>
                       <div className="mt-0.5 text-[11px] text-slate-400">
                         {v5.vaultExportDesc}
                       </div>
                     </div>
-                    <span dir="ltr" className="rounded-md border border-cyan-400/30 bg-cyan-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-200">
-                      .zdvault
+                    <span dir="ltr" className="inline-flex items-center gap-1 rounded-md border border-violet-400/35 bg-gradient-to-r from-violet-500/20 to-cyan-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-violet-200">
+                      <QuantumIcon className="h-3 w-3" active={true} />
+                      .zdvault · {pqT.vaultV3Badge}
                     </span>
                   </div>
 
@@ -1013,13 +1109,72 @@ export default function SettingsModal({
                     </div>
                   </div>
 
+                  {/* Step 4 (Optional): 3-Factor Post-Quantum ML-KEM-1024 Lock */}
+                  <div className="space-y-2.5 rounded-xl border border-violet-400/30 bg-gradient-to-br from-violet-950/35 via-slate-950/65 to-cyan-950/25 p-3">
+                    <label className="flex cursor-pointer items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-violet-100">
+                          <QuantumIcon className="h-4 w-4 shrink-0" active={true} />
+                          <span>{pqT.vault3FactorToggle}</span>
+                          <span className="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-200">
+                            {pqT.vault3FactorRecommend}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[10px] leading-relaxed text-slate-300">{pqT.vault3FactorDesc}</p>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={use3FactorPQ}
+                        onChange={(e) => setUse3FactorPQ(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-violet-400"
+                      />
+                    </label>
+
+                    {use3FactorPQ && (
+                      <div className="space-y-2 border-t border-white/10 pt-2.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={handleGeneratePQKeyPair}
+                            disabled={backupBusy !== null}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-violet-400/40 bg-violet-500/20 px-2.5 py-1.5 text-[11px] font-semibold text-violet-100 transition hover:bg-violet-500/30"
+                          >
+                            <QuantumIcon className="h-3.5 w-3.5" active={true} />
+                            {pqT.genKeypairBtn}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handlePickPubKey}
+                            disabled={backupBusy !== null}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 transition hover:bg-white/10 hover:text-white"
+                          >
+                            <FolderOpen className="h-3.5 w-3.5" />
+                            {pqT.pickPubKeyBtn}
+                          </button>
+                        </div>
+                        <div
+                          dir="ltr"
+                          title={exportPubKeyPath}
+                          className="truncate rounded-lg border border-white/10 bg-slate-950/80 px-3 py-1.5 font-mono text-[10px] text-violet-200"
+                        >
+                          {exportPubKeyPath || pqT.noPubKeySelected}
+                        </div>
+                        {generatedKeyInfo && (
+                          <div className="rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-1.5 font-mono text-[10px] text-emerald-200">
+                            FP: {generatedKeyInfo.fp} · .zdkey → {generatedKeyInfo.priv}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
                   <button
                     type="button"
                     onClick={handleExportInventory}
-                    disabled={backupBusy !== null || selectedExportIds.length === 0 || !pwIsStrong || !pwMatches}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-500 to-cyan-500 px-4 py-2 text-xs font-semibold text-white shadow transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+                    disabled={backupBusy !== null || selectedExportIds.length === 0 || !pwIsStrong || !pwMatches || (use3FactorPQ && !exportPubKeyPath.trim())}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-gradient-to-r from-violet-500 via-indigo-500 to-cyan-500 px-4 py-2 text-xs font-semibold text-white shadow transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
                   >
-                    <Lock className="h-3.5 w-3.5" />
+                    <QuantumIcon className="h-4 w-4" active={true} />
                     {backupBusy === 'export'
                       ? '…'
                       : isRtl
@@ -1031,7 +1186,10 @@ export default function SettingsModal({
                 {/* EXCLUSIVE ENCRYPTED IMPORT (.zdvault) */}
                 <div className="space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-4">
                   <div>
-                    <div className="font-semibold text-white">{ts.importTitle}</div>
+                    <div className="flex items-center gap-2 font-semibold text-white">
+                      <QuantumIcon className="h-4 w-4 shrink-0" active={true} />
+                      <span>{ts.importTitle}</span>
+                    </div>
                     <div className="text-[11px] text-slate-400">{ts.importDesc}</div>
                   </div>
 
@@ -1055,6 +1213,49 @@ export default function SettingsModal({
                         v5.noVaultFileSelected}
                     </div>
                   </div>
+
+                  {importVaultInfo && importVaultInfo.valid && (
+                    <div className={importVaultInfo.requiresPQKey
+                      ? "space-y-2 rounded-xl border border-violet-400/35 bg-violet-950/35 p-3"
+                      : "rounded-lg border border-white/10 bg-slate-950/60 px-3 py-2 text-[11px] text-slate-300"}
+                    >
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-violet-100">
+                        <QuantumIcon className="h-3.5 w-3.5 shrink-0" active={importVaultInfo.formatVersion >= 3} />
+                        <span>
+                          {importVaultInfo.postQuantumMode === "pq-hybrid-mlkem1024"
+                            ? pqT.detectedV3Hybrid
+                            : importVaultInfo.postQuantumMode === "pq-cnsa2-password"
+                              ? pqT.detectedV3Password
+                              : importVaultInfo.formatVersion === 2
+                                ? pqT.detectedLegacyV2
+                                : pqT.detectedLegacyV1}
+                        </span>
+                      </div>
+                      {importVaultInfo.requiresPQKey && (
+                        <>
+                          <p className="text-[10px] leading-relaxed text-violet-200/85">{pqT.recoveryKeyRequiredHint}</p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={handlePickPrivKey}
+                              disabled={backupBusy !== null}
+                              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-violet-400/40 bg-violet-500/20 px-3 py-1.5 text-[11px] font-semibold text-violet-100 transition hover:bg-violet-500/30"
+                            >
+                              <FolderOpen className="h-3.5 w-3.5" />
+                              {pqT.pickPrivKeyBtn}
+                            </button>
+                            <div
+                              dir="ltr"
+                              title={importPrivKeyPath}
+                              className="min-w-0 flex-1 truncate rounded-lg border border-white/10 bg-slate-950/80 px-3 py-1.5 font-mono text-[10px] text-violet-200"
+                            >
+                              {importPrivKeyPath || pqT.noPrivKeySelected}
+                            </div>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
 
                   {/* Step 2: Password + Import Action */}
                   <div className="flex flex-wrap items-center gap-2">
@@ -1081,7 +1282,7 @@ export default function SettingsModal({
                     <button
                       type="button"
                       onClick={handleImportInventory}
-                      disabled={backupBusy !== null || !importFilePath.trim() || !importPw.trim()}
+                      disabled={backupBusy !== null || !importFilePath.trim() || !importPw.trim() || (!!importVaultInfo?.requiresPQKey && !importPrivKeyPath.trim())}
                       className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-4 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       <FileKey2 className="h-3.5 w-3.5" />
@@ -1112,11 +1313,9 @@ export default function SettingsModal({
                 )}
 
                 {/* Security note */}
-                <div className="flex items-start gap-2 rounded-xl border border-emerald-400/20 bg-emerald-500/10 p-3 text-[11px] text-emerald-200">
-                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-                  <span>
-                    {v5.vaultSecurityBanner}
-                  </span>
+                <div className="flex items-start gap-2 rounded-xl border border-violet-400/25 bg-gradient-to-r from-violet-500/10 via-slate-900/40 to-emerald-500/10 p-3 text-[11px] text-violet-100">
+                  <QuantumIcon className="mt-0.5 h-4 w-4 shrink-0" active={true} />
+                  <span>{pqT.vaultBannerV3}</span>
                 </div>
               </>
             )}

@@ -40,6 +40,10 @@ export function ExportServersEncrypted(arg1:string):Promise<string>;
 
 export function ExportServersSelected(arg1:Array<string>,arg2:string,arg3:string):Promise<string>;
 
+export function ExportServersSelectedPQ(arg1:Array<string>,arg2:string,arg3:string,arg4:string):Promise<string>;
+
+export function GenerateVaultPQKeyPair():Promise<main.PQKeyPairResult>;
+
 export function GetDemoServers():Promise<Array<main.ServerConfig>>;
 
 export function GetDockerImages(arg1:string):Promise<main.DockerImagesResult>;
@@ -72,6 +76,10 @@ export function ImportServersEncrypted(arg1:string):Promise<main.ImportSummary>;
 
 export function ImportServersFromFile(arg1:string,arg2:string):Promise<main.ImportSummary>;
 
+export function ImportServersFromFilePQ(arg1:string,arg2:string,arg3:string):Promise<main.ImportSummary>;
+
+export function InspectVaultFile(arg1:string):Promise<main.VaultFileInfo>;
+
 export function InstallDockerEngine(arg1:string):Promise<main.ActionResult>;
 
 export function InstallNginxCertbot(arg1:string):Promise<main.ActionResult>;
@@ -85,6 +93,10 @@ export function ListDockerStacks(arg1:string):Promise<main.DockerStacksResult>;
 export function PickVaultExportPath():Promise<string>;
 
 export function PickVaultImportFile():Promise<string>;
+
+export function PickVaultPrivateKeyFile():Promise<string>;
+
+export function PickVaultPublicKeyFile():Promise<string>;
 
 export function PruneDockerImages(arg1:string,arg2:boolean):Promise<main.ActionResult>;
 

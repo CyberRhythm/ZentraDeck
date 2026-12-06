@@ -1,3 +1,5 @@
+import { getPQStrings } from '../pqI18n';
+import QuantumIcon from '../QuantumIcon';
 import {
   Activity,
   Bell,
@@ -302,6 +304,21 @@ export default function CockpitShell({
                   <span className="border border-[#232730] bg-[#0a0b0d] px-2 py-0.5 text-[11px] text-amber-400">
                     RTT {currentMetrics.latencyMs}ms
                   </span>
+                    {(() => {
+                      const pqT = getPQStrings(settings.language);
+                      const isPQ = !!(currentMetrics as any).isPostQuantum;
+                      const kex = (currentMetrics as any).sshKeyExchange || (isPQ ? 'mlkem768x25519-sha256' : 'curve25519-sha256');
+                      const sVer = (currentMetrics as any).sshServerVersion || '';
+                      return (
+                        <span
+                          title={isPQ ? pqT.sshPqTooltipActive(kex, sVer) : pqT.sshPqTooltipClassic(kex, sVer)}
+                          className={isPQ ? 'inline-flex items-center gap-1 border border-violet-400/40 bg-violet-950/50 px-2 py-0.5 text-[11px] text-violet-200' : 'inline-flex items-center gap-1 border border-amber-400/30 bg-amber-950/40 px-2 py-0.5 text-[11px] text-amber-300'}
+                        >
+                          <QuantumIcon className="h-3 w-3" active={isPQ} />
+                          {isPQ ? pqT.badgePqActive : pqT.badgeClassic}
+                        </span>
+                      );
+                    })()}
                   <span className="border border-[#232730] bg-[#0a0b0d] px-2 py-0.5 text-[11px] text-zinc-300">
                     UP {currentMetrics.uptime || '—'}
                   </span>

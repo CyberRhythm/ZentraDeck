@@ -1,3 +1,5 @@
+import { getPQStrings } from '../pqI18n';
+import QuantumIcon from '../QuantumIcon';
 import { useEffect, useRef, useState } from 'react';
 import {
   Activity,
@@ -471,6 +473,21 @@ export default function BentoDockShell({
                       <span className="h-1.5 w-1.5 rounded-full bg-zinc-950" />
                       {labels.online} · {currentMetrics.latencyMs} ms
                     </span>
+                    {(() => {
+                      const pqT = getPQStrings(settings.language);
+                      const isPQ = !!(currentMetrics as any).isPostQuantum;
+                      const kex = (currentMetrics as any).sshKeyExchange || (isPQ ? 'mlkem768x25519-sha256' : 'curve25519-sha256');
+                      const sVer = (currentMetrics as any).sshServerVersion || '';
+                      return (
+                        <span
+                          title={isPQ ? pqT.sshPqTooltipActive(kex, sVer) : pqT.sshPqTooltipClassic(kex, sVer)}
+                          className={isPQ ? 'ms-2 inline-flex items-center gap-1.5 rounded-full border border-violet-400/40 bg-violet-500/20 px-2.5 py-1 text-[11px] font-bold text-violet-200' : 'ms-2 inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200'}
+                        >
+                          <QuantumIcon className="h-3.5 w-3.5" active={isPQ} />
+                          {isPQ ? pqT.badgePqActive : pqT.badgeClassic}
+                        </span>
+                      );
+                    })()}
                     <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-white">
                       {selectedServer.name}
                     </h1>

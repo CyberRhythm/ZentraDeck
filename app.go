@@ -52,26 +52,27 @@ type AppSettings struct {
 }
 
 type ServerConfig struct {
-	ID            string     `json:"id"`
-	Name          string     `json:"name"`
-	Host          string     `json:"host"`
-	Port          int        `json:"port"`
-	Username      string     `json:"username"`
-	AuthType      string     `json:"authType"`
-	Password      string     `json:"password"`
-	KeyPath       string     `json:"keyPath"`
-	PrivateKey    string     `json:"privateKey"`
-	Group         string     `json:"group"`
-	IsDemo        bool       `json:"isDemo"`
-	UseProxy      bool       `json:"useProxy"`
-	ProxyHost     string     `json:"proxyHost"`
-	ProxyPort     int        `json:"proxyPort"`
-	ProxyUser     string     `json:"proxyUser"`
-	ProxyPass     string     `json:"proxyPass"`
-	HasPassword   bool       `json:"hasPassword"`
-	HasPrivateKey bool       `json:"hasPrivateKey"`
-	HasProxyPass  bool       `json:"hasProxyPass"`
-	AlertRules    AlertRules `json:"alertRules"`
+	ID                 string     `json:"id"`
+	Name               string     `json:"name"`
+	Host               string     `json:"host"`
+	Port               int        `json:"port"`
+	Username           string     `json:"username"`
+	AuthType           string     `json:"authType"`
+	Password           string     `json:"password"`
+	KeyPath            string     `json:"keyPath"`
+	PrivateKey         string     `json:"privateKey"`
+	Group              string     `json:"group"`
+	IsDemo             bool       `json:"isDemo"`
+	UseProxy           bool       `json:"useProxy"`
+	ProxyHost          string     `json:"proxyHost"`
+	ProxyPort          int        `json:"proxyPort"`
+	ProxyUser          string     `json:"proxyUser"`
+	ProxyPass          string     `json:"proxyPass"`
+	HasPassword        bool       `json:"hasPassword"`
+	HasPrivateKey      bool       `json:"hasPrivateKey"`
+	HasProxyPass       bool       `json:"hasProxyPass"`
+	AlertRules         AlertRules `json:"alertRules"`
+	RequirePostQuantum bool       `json:"requirePostQuantum"`
 }
 
 type DiskMetric struct {
@@ -119,41 +120,44 @@ type CommandOutput struct {
 }
 
 type ServerMetrics struct {
-	ServerID        string            `json:"serverId"`
-	Online          bool              `json:"online"`
-	Error           string            `json:"error"`
-	Timestamp       string            `json:"timestamp"`
-	LatencyMs       int64             `json:"latencyMs"`
-	Hostname        string            `json:"hostname"`
-	OS              string            `json:"os"`
-	Kernel          string            `json:"kernel"`
-	Uptime          string            `json:"uptime"`
-	CPUPercent      float64           `json:"cpuPercent"`
-	CPUCores        int               `json:"cpuCores"`
-	Load1           float64           `json:"load1"`
-	Load5           float64           `json:"load5"`
-	Load15          float64           `json:"load15"`
-	RAMTotalGB      float64           `json:"ramTotalGB"`
-	RAMUsedGB       float64           `json:"ramUsedGB"`
-	RAMPercent      float64           `json:"ramPercent"`
-	SwapTotalGB     float64           `json:"swapTotalGB"`
-	SwapUsedGB      float64           `json:"swapUsedGB"`
-	SwapPercent     float64           `json:"swapPercent"`
-	NetRxKBps       float64           `json:"netRxKBps"`
-	NetTxKBps       float64           `json:"netTxKBps"`
-	DiskPercent     float64           `json:"diskPercent"`
-	DiskUsedGB      float64           `json:"diskUsedGB"`
-	DiskTotalGB     float64           `json:"diskTotalGB"`
-	Disks           []DiskMetric      `json:"disks"`
-	Services        []ServiceInfo     `json:"services"`
-	Processes       []ProcessInfo     `json:"processes"`
-	DockerAvailable bool              `json:"dockerAvailable"`
-	Containers      []DockerContainer `json:"containers"`
-	OpenPorts       []OpenPort        `json:"openPorts"`
-	FirewallStatus  string            `json:"firewallStatus"`
-	HealthScore     int               `json:"healthScore"`
-	HealthIssues    []string          `json:"healthIssues"`
-	FailedServices  int               `json:"failedServices"`
+	ServerID         string            `json:"serverId"`
+	Online           bool              `json:"online"`
+	Error            string            `json:"error"`
+	Timestamp        string            `json:"timestamp"`
+	LatencyMs        int64             `json:"latencyMs"`
+	SSHKeyExchange   string            `json:"sshKeyExchange"`
+	IsPostQuantum    bool              `json:"isPostQuantum"`
+	SSHServerVersion string            `json:"sshServerVersion"`
+	Hostname         string            `json:"hostname"`
+	OS               string            `json:"os"`
+	Kernel           string            `json:"kernel"`
+	Uptime           string            `json:"uptime"`
+	CPUPercent       float64           `json:"cpuPercent"`
+	CPUCores         int               `json:"cpuCores"`
+	Load1            float64           `json:"load1"`
+	Load5            float64           `json:"load5"`
+	Load15           float64           `json:"load15"`
+	RAMTotalGB       float64           `json:"ramTotalGB"`
+	RAMUsedGB        float64           `json:"ramUsedGB"`
+	RAMPercent       float64           `json:"ramPercent"`
+	SwapTotalGB      float64           `json:"swapTotalGB"`
+	SwapUsedGB       float64           `json:"swapUsedGB"`
+	SwapPercent      float64           `json:"swapPercent"`
+	NetRxKBps        float64           `json:"netRxKBps"`
+	NetTxKBps        float64           `json:"netTxKBps"`
+	DiskPercent      float64           `json:"diskPercent"`
+	DiskUsedGB       float64           `json:"diskUsedGB"`
+	DiskTotalGB      float64           `json:"diskTotalGB"`
+	Disks            []DiskMetric      `json:"disks"`
+	Services         []ServiceInfo     `json:"services"`
+	Processes        []ProcessInfo     `json:"processes"`
+	DockerAvailable  bool              `json:"dockerAvailable"`
+	Containers       []DockerContainer `json:"containers"`
+	OpenPorts        []OpenPort        `json:"openPorts"`
+	FirewallStatus   string            `json:"firewallStatus"`
+	HealthScore      int               `json:"healthScore"`
+	HealthIssues     []string          `json:"healthIssues"`
+	FailedServices   int               `json:"failedServices"`
 }
 
 type ActionResult struct {
@@ -1154,6 +1158,9 @@ func buildSSHConfig(cfg ServerConfig) (*ssh.ClientConfig, error) {
 	}
 
 	return &ssh.ClientConfig{
+		Config: ssh.Config{
+			KeyExchanges: sshKeyExchangeOrder(cfg.RequirePostQuantum),
+		},
 		User:            cfg.Username,
 		Auth:            auths,
 		HostKeyCallback: verifyOrTrustHostKey,
@@ -1222,6 +1229,9 @@ func fetchServerHostKey(cfg ServerConfig) (ssh.PublicKey, error) {
 		user = "zentradeck-probe"
 	}
 	probeCfg := &ssh.ClientConfig{
+		Config: ssh.Config{
+			KeyExchanges: sshKeyExchangeOrder(cfg.RequirePostQuantum),
+		},
 		User:    user,
 		Timeout: 10 * time.Second,
 		HostKeyCallback: func(hostname string, remote net.Addr, key ssh.PublicKey) error {
@@ -1479,6 +1489,12 @@ func (a *App) GetServerMetrics(serverID string) ServerMetrics {
 	m.Online = true
 	m.LatencyMs = latency
 	m.Timestamp = time.Now().Format("15:04:05")
+	a.mu.Lock()
+	if cli, ok := a.clients[cfg.ID]; ok && cli != nil {
+		m.SSHServerVersion = string(cli.ServerVersion())
+	}
+	a.mu.Unlock()
+	m.SSHKeyExchange, m.IsPostQuantum = detectSSHPostQuantum(m.SSHServerVersion, cfg.RequirePostQuantum)
 	calculateHealth(&m)
 	return m
 }
@@ -1806,7 +1822,7 @@ func (a *App) buildDemoMetrics(cfg ServerConfig) ServerMetrics {
 
 	ramTotal, diskTotal, osName, kernel, cores := 16.0, 160.0, "Ubuntu 24.04.2 LTS", "6.8.0-49-generic", 4
 	if cfg.ID == "demo-db-2" {
-		ramTotal, diskTotal, osName, kernel, cores = 32.0, 500.0, "Debian GNU/Linux 12 (bookworm)", "6.1.0-27-amd64", 8
+		ramTotal, diskTotal, osName, kernel, cores = 32.0, 500.0, "Debian GNU/Linux 13 (trixie)", "6.12.0-amd64", 8
 	} else if cfg.ID == "demo-edge-3" {
 		ramTotal, diskTotal, osName, kernel, cores = 4.0, 80.0, "AlmaLinux 9.5 (Teal Serval)", "5.14.0-503.el9.x86_64", 2
 	}
@@ -1828,6 +1844,16 @@ func (a *App) buildDemoMetrics(cfg ServerConfig) ServerMetrics {
 		},
 		Services: svcs, Processes: procs, DockerAvailable: true,
 		Containers: ctrs, OpenPorts: ports, FirewallStatus: fw, HealthIssues: []string{},
+	}
+	demoLower := strings.ToLower(cfg.ID + " " + cfg.Name)
+	if cfg.RequirePostQuantum || strings.Contains(demoLower, "2") || strings.Contains(demoLower, "db") || strings.Contains(demoLower, "staging") {
+		m.SSHServerVersion = "SSH-2.0-OpenSSH_10.2p1 Debian-1"
+		m.SSHKeyExchange = kexMLKEM768X25519
+		m.IsPostQuantum = true
+	} else {
+		m.SSHServerVersion = "SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13"
+		m.SSHKeyExchange = kexCurve25519
+		m.IsPostQuantum = false
 	}
 	calculateHealth(&m)
 	return m

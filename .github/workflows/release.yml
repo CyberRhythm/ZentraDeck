@@ -340,11 +340,15 @@ jobs:
           path: release-assets
           merge-multiple: true
 
-      - name: Generate SHA256SUMS.txt
+      - name: Generate SHA256SUMS.txt & SHA512SUMS.txt (CNSA 2.0)
         working-directory: release-assets
         run: |
-          sha256sum * > SHA256SUMS.txt
+          sha256sum * > /tmp/SHA256SUMS.txt
+          sha512sum * > /tmp/SHA512SUMS.txt
+          mv /tmp/SHA256SUMS.txt SHA256SUMS.txt
+          mv /tmp/SHA512SUMS.txt SHA512SUMS.txt
           cat SHA256SUMS.txt
+          cat SHA512SUMS.txt
 
       - name: Publish Release
         uses: softprops/action-gh-release@v2
