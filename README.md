@@ -4,14 +4,15 @@
 
 # ZentraDeck
 
-**Ultra-light, zero-telemetry Linux server command center over plain SSH — Complete Docker Command Center & 1-Click App Store, Compose YAML Editor, Standalone Domains / Nginx Proxy & SSL Manager, 4 Live-Switchable UI Architectures, 10 Live SSH Terminal Themes, Exclusive `.zdvault` Encrypted Backup & Transfer, Multi-Server Broadcast & Snippets Vault, Security & SSL Audit, Visual Cron & Timers, Forensic History Reports, Interactive PTY Terminal, and Atomic SFTP Editor in a <15 MB Go core.**
+**Ultra-light, zero-telemetry Linux server command center over plain SSH — Post-Quantum Hybrid SSH (`ML-KEM-768`) with Anti-Downgrade Enforcement, Offline 3-Factor `ML-KEM-1024` `.zdvault` Encrypted Backup & Transfer, Complete Docker Command Center & 1-Click App Store, Compose YAML Editor, Standalone Domains / Nginx Proxy & SSL Manager, 4 Live-Switchable UI Architectures, 10 Live SSH Terminal Themes, Multi-Server Broadcast & Snippets Vault, Security & SSL Audit, Visual Cron & Timers, Forensic History Reports, Interactive PTY Terminal, and Atomic SFTP Editor in a <15 MB Go core.**
 
 [![Latest Release](https://img.shields.io/github/v/release/CyberRhythm/ZentraDeck?style=for-the-badge&color=06B6D4&label=Download)](https://github.com/CyberRhythm/ZentraDeck/releases)
+[![Post-Quantum](https://img.shields.io/badge/Post--Quantum-ML--KEM--768_%2F_1024-8B5CF6?style=for-the-badge)](https://csrc.nist.gov/pubs/fips/203/final)
 [![License: MIT](https://img.shields.io/badge/License-MIT-34D399?style=for-the-badge)](LICENSE)
 [![Go + Wails](https://img.shields.io/badge/Built_With-Go_%2B_Wails-00ADD8?style=for-the-badge&logo=go&logoColor=white)](https://wails.io)
 [![Platforms](https://img.shields.io/badge/Windows_%7C_macOS_%7C_Linux-6366F1?style=for-the-badge)](https://github.com/CyberRhythm/ZentraDeck/releases)
 
-[Website](https://cyberrhythm.github.io/ZentraDeck/) • [Visual Tour](#visual-tour) • [Why ZentraDeck](#why-zentradeck) • [How It Compares](#how-it-compares) • [Features](#features-in-detail) • [Roadmap](#active-development--roadmap) • [Security & Audits](#security--transparency) • [Downloads](#downloads) • [Build from Source](#build-from-source)
+[Website](https://cyberrhythm.github.io/ZentraDeck/) • [Visual Tour](#visual-tour) • [Why ZentraDeck](#why-zentradeck) • [How It Compares](#how-it-compares) • [Features](#features-in-detail) • [Post-Quantum & Security](#security--transparency) • [Roadmap](#active-development--roadmap) • [Downloads](#downloads) • [Build from Source](#build-from-source)
 
 </div>
 
@@ -44,8 +45,8 @@
       <br/><sub><b>Atelier</b> — Warm stone daylight studio, segmented controls & forensic history</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/screenshots/04-vault-backup.png" width="100%" alt="ZentraDeck Exclusive .zdvault Encrypted Server Backup & Transfer" />
-      <br/><sub><b>Encrypted <code>.zdvault</code> Transfer</b> — Selective server export & strong password vault</sub>
+      <img src="docs/screenshots/04-vault-backup.png" width="100%" alt="ZentraDeck Post-Quantum .zdvault Encrypted Server Backup & Transfer" />
+      <br/><sub><b>Post-Quantum <code>.zdvault</code> Transfer</b> — CNSA 2.0 container & optional 3-factor <code>ML-KEM-1024</code> lock</sub>
     </td>
   </tr>
 </table>
@@ -65,7 +66,7 @@ Managing a fleet of Linux VPS boxes shouldn't force you to pick between two extr
 1. **Installing heavy background monitoring agents** on 512 MB / 1 GB cloud instances, opening extra firewall ports, and maintaining another Docker stack just to check server health.
 2. **Running 400+ MB Electron SSH apps** that bundle an entire Chromium runtime, require cloud accounts, and lock SFTP, Snippets, UI themes, or backups behind a monthly subscription.
 
-**ZentraDeck** is a native desktop command center written in **Go + Wails + React** that talks to your servers strictly over standard SSH & SFTP. Point it at any Ubuntu, Debian, AlmaLinux, Rocky, CentOS, Fedora, Arch, or AWS EC2 server — you get a **Complete Docker Command Center** (Image Manager, 1-Click App Store & Compose YAML Editor), a standalone **Domains, Nginx Reverse Proxy & SSL Manager**, **4 distinct live-switchable UI architectures**, **10 live SSH terminal themes**, **exclusive offline `.zdvault` encrypted server backup & transfer**, live fleet telemetry, **Multi-Server Broadcast & Snippets Vault**, **1-Click Security & SSL Auditing**, **Visual Cron & Systemd Timers**, **Server History & Forensic Reports**, a full **Interactive PTY Terminal & Docker Shell**, an **Atomic SFTP File Manager & Quick Editor**, **System Tray alerts**, Systemd controls, a sortable Task Manager, and open-port inspection in seconds.
+**ZentraDeck** is a native desktop command center written in **Go + Wails + React** that talks to your servers strictly over standard SSH & SFTP — negotiating **Post-Quantum Hybrid SSH (`mlkem768x25519-sha256`)** first on modern OpenSSH servers with optional per-server anti-downgrade enforcement. Point it at any Ubuntu, Debian, AlmaLinux, Rocky, CentOS, Fedora, Arch, or AWS EC2 server — you get a **Complete Docker Command Center** (Image Manager, 1-Click App Store & Compose YAML Editor), a standalone **Domains, Nginx Reverse Proxy & SSL Manager**, **4 distinct live-switchable UI architectures**, **10 live SSH terminal themes**, **exclusive offline Post-Quantum `.zdvault` encrypted server backup & transfer** (with optional 3-factor `NIST FIPS 203 ML-KEM-1024` keypair sealing), live fleet telemetry, **Multi-Server Broadcast & Snippets Vault**, **1-Click Security & SSL Auditing** (including OpenSSH Post-Quantum readiness), **Visual Cron & Systemd Timers**, **Server History & Forensic Reports**, a full **Interactive PTY Terminal & Docker Shell**, an **Atomic SFTP File Manager & Quick Editor**, **System Tray alerts**, Systemd controls, a sortable Task Manager, and open-port inspection in seconds.
 
 > **Honest footprint note:** ZentraDeck enforces Go runtime memory limits (`GOGC=25`, `GOMEMLIMIT=14 MiB`), automatic OS working-set trimming on Windows (`EmptyWorkingSet`) including immediately after `Argon2id` key derivation, **`React.lazy` code-splitting** for UI shells, setup wizard, and heavy modules, lean offline assets, and **`WebviewGpuIsDisabled: true`** on Windows — keeping the **Go core process under ~15 MB RAM** with zero bundled Chromium per app.
 
@@ -80,13 +81,14 @@ Every tool has trade-offs. ZentraDeck is built for **fast, zero-agent desktop op
 | Capability | **ZentraDeck** | Electron SSH Clients *(Termius, Tabby)* | Agent Dashboards *(Netdata, Grafana)* | Web Panels *(Cockpit)* |
 | :--- | :---: | :---: | :---: | :---: |
 | **Zero Server Agent / No Extra Ports** | ✅ Pure SSH & SFTP | ✅ Pure SSH | ❌ Agent required | ❌ Daemon + Web Port |
+| **Post-Quantum Hybrid SSH (`ML-KEM-768`) + Anti-Downgrade** | ✅ Built-in + live KEX badge | ⚠️ Varies / no strict toggle | N/A | N/A |
 | **Desktop Footprint** | **<15 MB Go core** + lean OS WebView | ~300–600 MB (bundled Chromium) | Browser + Server RAM | Browser + Server RAM |
 | **4 Distinct UI Architectures + 10 Terminal Themes** | ✅ Live-switchable (free) | ⚠️ Colors only / paid | ❌ Fixed | ❌ Fixed |
 | **Docker Image Manager, 1-Click App Store & Compose Editor** | ✅ 18 apps + validated YAML (free) | ❌ | ❌ | ⚠️ Separate plugin |
 | **Nginx Reverse Proxy & Let's Encrypt SSL Manager** | ✅ `nginx -t` rollback + per-domain Auto-Renew | ❌ | ❌ | ❌ |
-| **Offline Encrypted `.zdvault` Backup & Transfer** | ✅ Selective + Argon2id / GCM | ⚠️ Cloud sync / paid | ❌ | ❌ |
+| **Offline Encrypted `.zdvault` Backup & Transfer** | ✅ Selective + `Argon2id` / `HKDF-SHA512` / `ML-KEM-1024` | ⚠️ Cloud sync / paid | ❌ | ❌ |
 | **Multi-Server Broadcast & Snippets Vault** | ✅ 23 built-in + custom (free) | ⚠️ Often paywalled (Termius) | ❌ | ❌ |
-| **Security & SSL Audit + Visual Cron/Timers** | ✅ 1-click SSH audit & Cron UI | ❌ | ⚠️ Separate plugins | ⚠️ Partial |
+| **Security & SSL Audit + Visual Cron/Timers** | ✅ 1-click SSH/PQ audit & Cron UI | ❌ | ⚠️ Separate plugins | ⚠️ Partial |
 | **Server History & Forensic Reports** | ✅ `sysstat`/`journald` + `.md`/`.txt` export | ❌ | ✅ Weeks/months TSDB | ⚠️ Basic / PCP plugin |
 | **Interactive PTY Terminal + Docker Shell** | ✅ Full `@xterm/xterm` PTY | ✅ Rich PTY | ❌ | ✅ Web terminal |
 | **SFTP File Manager & Config Editor** | ✅ Atomic writes + auto-backups + path guards | ⚠️ Often paywalled (Termius) | ❌ | ⚠️ Plugin |
@@ -110,12 +112,14 @@ Tailor your entire command center — navigation, button geometry, cards, modals
 - **Full Surface Synchronization:** Every internal panel, Fleet Overview, Broadcast & Snippets modal, Settings modal, SFTP editor, and alert popover automatically adapts to your active UI architecture.
 - **3-Step Setup Wizard:** Pick your language, interface architecture, and live SSH terminal style on first run — or reopen the wizard anytime from **Settings → Appearance**.
 
-### 2. Exclusive Offline Encrypted `.zdvault` Backup & Transfer
-Safely back up or migrate your server inventory between computers with zero cloud servers:
-- **Selective Per-Server Export:** Pick exactly which real servers to include with **Select all / Clear** controls (demo sandbox servers are excluded automatically) and choose the exact output destination via native save dialog.
-- **Strong Password Policy:** Enforces at least 10 characters combining uppercase, lowercase, a digit, and a special symbol — paired with a live 5-step strength meter and clear recovery guidance.
-- **ZentraDeck-Exclusive Binary Container (`.zdvault`):** Sealed in a non-text binary format using internal domain-key `HMAC-SHA256` binding, **`Argon2id`** (`t=3, m=32 MiB, p=4`), and **`AES-256-GCM`** authenticated header AAD. Files cannot be inspected as plain text or unlocked by external tools without ZentraDeck and your password (legacy `.zdsv` files remain readable on import).
-- **Two-Step Import Flow:** Choose your `.zdvault` file first, then enter its password to decrypt and safely merge servers into your local inventory (preserving existing local secrets whenever an imported entry has none).
+### 2. Post-Quantum `.zdvault` Encrypted Backup & 3-Factor `ML-KEM-1024` Transfer
+Safely archive or migrate your server inventory between machines with zero cloud dependency and CNSA 2.0-aligned offline cryptography:
+- **Selective Per-Server Export:** Choose exact real servers via **Select all / Clear** (demo sandbox nodes are excluded automatically) and select the output path through the native save dialog.
+- **Strong Password Policy:** Enforces at least 10 characters combining uppercase, lowercase, a digit, and a special symbol — paired with a live 5-step strength meter.
+- **CNSA 2.0-Aligned Binary Container (`.zdvault`):**
+  - **Password-Only Mode (`0x01`):** Domain-separated `HMAC-SHA512` password binding → memory-hard **`Argon2id`** (`t=3, m=32 MiB, p=4`, 256-bit CSPRNG salt) → **`HKDF-SHA512`** key derivation → **`AES-256-GCM`** with full binary header authentication (AAD).
+  - **Optional 3-Factor Hybrid Mode (`0x02`, NIST FIPS 203 `ML-KEM-1024`):** Uses Go's standard library **`crypto/mlkem`** to generate an offline PEM keypair — a public encapsulation key (`.zdpub`) for sealing backups and a private recovery seed (`.zdkey`, `0600` permissions) for decryption, tagged with a SHA-512 fingerprint. The final AES-256-GCM key is derived via `HKDF-SHA512(Argon2id(password) || ML-KEM-1024 shared secret)`, and the entire 1568-byte KEM ciphertext is bound into GCM AAD. Decryption strictly requires all three factors (`.zdvault` file + password + `.zdkey` recovery key), protecting cold/cloud backups even if a vault file and password are compromised separately.
+- **Automatic Format Detection & Backwards Compatibility:** Pre-decryption header inspection automatically detects container format and whether a `.zdkey` recovery file is required. Legacy binary `.zdvault` and base64 `.zdsv` backups remain fully readable on import and safely merge into your local inventory without overwriting existing local secrets when omitted.
 
 ### 3. Multi-Server Broadcast & Snippets Vault
 - **Snippets Vault:** Save, rename, categorize, and reuse your own SSH commands alongside **23 built-in commands** across **System**, **Storage**, **Network**, **Docker**, **Security**, **Logs**, and **Updates** — each with localized plain-language explanations (renames of built-in snippets persist across reloads).
@@ -127,7 +131,7 @@ Safely back up or migrate your server inventory between computers with zero clou
 - **One-Click Localized Export:** Save executive or full forensic reports directly to disk in automatic per-server subfolders (`.md` or `.txt`), formatted in your active interface language with configurable export path and format in Settings.
 
 ### 5. 1-Click Security & SSL Audit + Visual Cron & Systemd Timers
-- **Agentless Security Scoring:** Audits SSH root/password policies, Fail2ban, host firewall (UFW/Firewalld/nftables), pending security updates, and **local SSL certificate expiry (`<30d` alerts via `openssl`)** — complete with "Why this matters" explanations and copyable remediation commands.
+- **Agentless Security Scoring:** Audits SSH root/password policies, **Post-Quantum SSH readiness (`OpenSSH 9.9+` / `mlkem768x25519-sha256` capability)**, Fail2ban, host firewall (UFW/Firewalld/nftables/iptables), pending security updates, and **local SSL certificate expiry (`<30d` alerts via `openssl`)** — complete with "Why this matters" explanations and copyable remediation commands.
 - **Visual Cron Job Manager & Systemd Timers:** Create, edit (hydrating existing schedules cleanly), toggle, and delete Cron jobs visually without memorizing cron syntax (with an optional raw expression toggle), plus a read-only **Systemd Timers** viewer with clear descriptions.
 
 ### 6. Interactive PTY Terminal, 10 Live Themes & One-Click Docker Container Shell
@@ -153,10 +157,11 @@ Edit remote `.env`, `nginx.conf`, or `docker-compose.yml` files safely over SSH 
 - **Instant (`0ms`) Context Switching:** Each server independently remembers its active tab, live PTY session, and cached SFTP directory path without reloading when you switch back.
 - **Safe First Entry:** Opening a server for the first time always lands safely on **Overview** rather than dropping you straight into a live shell or file manager.
 
-### 10. Zero-Agent SSH, Per-Server SOCKS5 Proxy & `~/.ssh/config` Import
-- Connect via **Password** or **SSH Private Key** (`.pem`/`.key` picker or direct paste, with optional passphrase).
-- **Per-Server SOCKS5 Proxy:** Route individual servers through a SOCKS5 proxy (with optional auth) without touching system-wide proxy settings.
-- **One-Click `~/.ssh/config` Importer:** Import existing SSH hosts automatically or pick any custom SSH config file.
+### 10. Post-Quantum Hybrid SSH, Per-Server SOCKS5 Proxy & `~/.ssh/config` Import
+- **Post-Quantum Hybrid Key Exchange (`mlkem768x25519-sha256`):** Prioritized first in ZentraDeck's SSH KEX proposal list on every connection (including host-key probes) to defend live SSH traffic against *Harvest-Now, Decrypt-Later (HNDL)* capture, while gracefully negotiating `curve25519-sha256` on older servers.
+- **Per-Server Anti-Downgrade Toggle (`Require Post-Quantum SSH`):** Restricts SSH `KeyExchanges` exclusively to `mlkem768x25519-sha256` on selected hosts so a network attacker or server misconfiguration cannot silently downgrade the handshake to classical KEX. Supported out-of-the-box on **OpenSSH 9.9+** (Ubuntu 25.04+/26.04 LTS, Debian 13 Trixie, Fedora, Arch Linux).
+- **Live KEX Visibility:** Every UI architecture displays a real-time **`PQ · ML-KEM-768`** or **`Classic SSH`** indicator with negotiated KEX and OpenSSH server banner details.
+- **Flexible Auth, SOCKS5 & Config Import:** Connect via **Password** or **SSH Private Key** (`.pem`/`.key` picker or direct paste, with optional passphrase), route individual servers through a per-server **SOCKS5 proxy**, or import hosts directly from `~/.ssh/config`.
 
 ### 11. OS Keychain Vault (`AES-256-GCM`), SSH TOFU & One-Click Privacy Mode
 - **OS Keychain + AES-256-GCM:** Credentials are encrypted locally with a 256-bit master key stored in your **OS Keychain** (Windows Credential Manager, macOS Keychain, or Linux Secret Service).
@@ -200,7 +205,7 @@ Every module — including all 4 UI architectures, Setup Wizard, Docker Command 
 | **Indonesian** | Bahasa Indonesia | `id` | LTR |
 
 ### 16. Interactive Live Demo Sandbox
-Explore 3 simulated Linux nodes (`Web`, `Database`, `Edge Gateway`) offline with zero credentials — switch live between all 4 UI architectures and 10 terminal themes, test the 1-Click Docker App Store, Compose YAML Editor, Domains & SSL manager, Systemd actions, and SFTP editor, run commands, and trigger **Simulate Outage** to see alerts in action.
+Explore 3 simulated Linux nodes (`Web`, `Database`, `Edge Gateway`) offline with zero credentials — switch live between all 4 UI architectures and 10 terminal themes, inspect both Post-Quantum (`OpenSSH 10.2 / Debian 13`) and Classic (`OpenSSH 9.6`) SSH indicators and audits, test the 1-Click Docker App Store, Compose YAML Editor, Domains & SSL manager, Systemd actions, and SFTP editor, run commands, and trigger **Simulate Outage** to see alerts in action.
 
 ---
 
@@ -218,12 +223,24 @@ Planned highlights for upcoming releases include:
 
 ## Security & Transparency
 
+### Post-Quantum Cryptography Architecture (Auditable Spec)
+ZentraDeck relies exclusively on Go's standard library (`crypto/mlkem`, `crypto/hkdf`, `crypto/sha512`, `crypto/aes`, `crypto/cipher`) and `golang.org/x/crypto` (`ssh`, `argon2`) — zero unvetted third-party cryptographic wrappers:
+
+| Layer | Primitives & Wire Spec | Security Goal | Source & Scope |
+| :--- | :--- | :--- | :--- |
+| **SSH Transport KEX** | `mlkem768x25519-sha256` prioritized first; optional strict anti-downgrade (`requirePostQuantum`) | Defends SSH session confidentiality against *Harvest-Now, Decrypt-Later* capture | `pq_ssh.go`, `app.go` — requires **OpenSSH 9.9+** on target server; automatic `curve25519-sha256` fallback on older distros unless strict mode is enabled |
+| **`.zdvault` Export (Mode `0x01`)** | `HMAC-SHA512` domain binding → `Argon2id` (`t=3, m=32 MiB, p=4`, 32B salt) → `HKDF-SHA512` → `AES-256-GCM` + header AAD | CNSA 2.0-aligned offline password vault with zero plaintext leakage | `export_import.go` — intermediate key slices wiped via Go `clear()` and process memory trimmed post-KDF |
+| **`.zdvault` 3-Factor Hybrid (Mode `0x02`)** | `NIST FIPS 203 ML-KEM-1024` (`.zdpub` / `.zdkey`) combined with `Argon2id` secret inside `HKDF-SHA512`; 1568B KEM ciphertext authenticated in GCM AAD | Requires `.zdvault` + strong password + offline `.zdkey` recovery file to decrypt | `export_import.go`, `export_import_test.go` — tampering with any header byte, mode byte, or KEM ciphertext fails GCM authentication |
+| **Release Integrity** | `SHA512SUMS.txt` (CNSA 2.0-aligned) + `SHA256SUMS.txt` | Verifiable artifact integrity for all 16 platform builds | `.github/workflows/release.yml` |
+
+> **Explicit Threat-Model Boundary:** Post-Quantum SSH in ZentraDeck secures **key exchange and session confidentiality** (`mlkem768x25519-sha256`). SSH host-key pinning (TOFU) and user authentication keys continue to use standard OpenSSH signature algorithms (`Ed25519`, `ECDSA`, `RSA`), as OpenSSH does not yet standardize post-quantum host/user signatures.
+
 ### Automated Pre-Release Security & Zero-Telemetry Gate
 Every GitHub Actions release must pass the **`Pre-Release Security & Zero-Telemetry Audit`** job before any binary is built or published:
 - **Zero-Telemetry Static Check:** Fails the build if any forbidden outbound HTTP client (`net/http`, `fetch`, `axios`, `XMLHttpRequest`, `WebSocket`, `sendBeacon`) or dangerous DOM sink (`eval`, `innerHTML`, `dangerouslySetInnerHTML`) exists in source code.
-- **Vulnerability Scanning & Tests:** Runs `go vet`, **`go test`**, **`govulncheck`** (on the latest patched stable Go toolchain), and **`npm audit --omit=dev --audit-level=high`**.
-- **Cryptographic Integrity:** Generates **`SHA256SUMS.txt`** for every release artifact.
-- **Hardened Local Storage & Vault Exports:** Enforces `0600` / `0700` file permissions on encrypted credentials, `.zdvault` binary exports (domain-bound `HMAC-SHA256` + `Argon2id` + `AES-256-GCM` with authenticated header AAD), SSH known hosts, SFTP backups, snippets, and exported reports, while Windows toast notifications invoke the explicit `System32` PowerShell binary with XML-escaped, Base64-encoded payloads.
+- **Vulnerability Scanning & Tests:** Runs `go vet`, **`go test`** (including Post-Quantum KEX, `ML-KEM-1024` 3-factor round-trip, tamper-detection, and legacy vault compatibility suites), **`govulncheck`** (on the latest patched stable Go toolchain), and **`npm audit --omit=dev --audit-level=high`**.
+- **Cryptographic Integrity:** Generates both **`SHA512SUMS.txt`** and **`SHA256SUMS.txt`** for every release artifact.
+- **Hardened Local Storage & Vault Exports:** Enforces `0600` / `0700` file permissions on encrypted credentials, `.zdkey` recovery keys, `.zdvault` binary exports, SSH known hosts, SFTP backups, snippets, and exported reports, while Windows toast notifications invoke the explicit `System32` PowerShell binary with XML-escaped, Base64-encoded payloads.
 
 ### Zero Data Collection Guarantee
 - **No telemetry, no analytics, no tracking, and no crash reporters.**
@@ -234,7 +251,7 @@ Every GitHub Actions release must pass the **`Pre-Release Security & Zero-Teleme
 Every metric poll runs a single read-only shell block over your encrypted SSH session using standard Linux utilities:
 - System & CPU: `hostname`, `/etc/os-release`, `uname -r`, `/proc/uptime`, `/proc/stat`, `nproc`, `/proc/loadavg`
 - Memory, Disk & Network: `/proc/meminfo`, `df -kP`, `/proc/net/dev`
-- Operations & Security: `ps`, `systemctl`, `ss -tulnp`, `ufw` / `firewall-cmd`, `openssl` (for local SSL audit), `sar` / `journalctl` (on-demand history), and `docker ps -a` (only if `docker` exists)
+- Operations & Security: `ps`, `systemctl`, `ss -tulnp`, `ufw` / `firewall-cmd`, `sshd -V` / `ssh -V` (for PQ readiness audit), `openssl` (for local SSL audit), `sar` / `journalctl` (on-demand history), and `docker ps -a` (only if `docker` exists)
 
 Active actions (`systemctl`, `docker`, `docker compose`, `nginx`, `certbot`, `kill`, `reboot`, PTY, SFTP, Broadcast, Cron) only run when you explicitly trigger them, and destructive actions always require confirmation.
 
@@ -242,7 +259,7 @@ Active actions (`systemctl`, `docker`, `docker compose`, `nginx`, `certbot`, `ki
 
 ## Downloads
 
-All **16 versioned release packages + `SHA256SUMS.txt`** are audited and built automatically via GitHub Actions on every release:
+All **16 versioned release packages + `SHA512SUMS.txt` & `SHA256SUMS.txt`** are audited and built automatically via GitHub Actions on every release:
 
 | Platform | Architectures | Packages |
 | :--- | :--- | :--- |
@@ -255,8 +272,12 @@ All **16 versioned release packages + `SHA256SUMS.txt`** are audited and built a
 
 👉 **[Download the latest release here](https://github.com/CyberRhythm/ZentraDeck/releases)**
 
-### Verify SHA-256 Checksums
+### Verify Release Checksums (`SHA-512` / `SHA-256`)
 ```bash
+# Recommended (CNSA 2.0-aligned SHA-512)
+sha512sum -c SHA512SUMS.txt --ignore-missing
+
+# Classic SHA-256
 sha256sum -c SHA256SUMS.txt --ignore-missing
 ```
 
@@ -267,14 +288,14 @@ ZentraDeck is an independent, free open-source project and binaries are currentl
 ```bash
 xattr -cr /Applications/ZentraDeck.app
 ```
-- **Prefer to verify or compile yourself?** Check `SHA256SUMS.txt` or build from source in minutes below.
+- **Prefer to verify or compile yourself?** Check `SHA512SUMS.txt` / `SHA256SUMS.txt` or build from source in minutes below.
 
 ---
 
 ## Build from Source
 
 ### Prerequisites
-- [Go 1.24+](https://go.dev/dl/)
+- [Go 1.24+](https://go.dev/dl/) *(required for standard-library `crypto/mlkem` and `crypto/hkdf`)*
 - [Node.js 22+](https://nodejs.org/)
 - [Wails CLI v2](https://wails.io/docs/gettingstarted/installation)
 - **Linux only (Debian/Ubuntu 24.04+):**
