@@ -19,6 +19,7 @@ import {
 import { ClosePTY, ResizePTY, StartPTY, WritePTY } from '../wailsjs/go/main/App';
 import { EventsOn } from '../wailsjs/runtime/runtime';
 import { getPtyStrings } from './ptyI18n';
+import TerminalSnippetsPopover from './TerminalSnippetsPopover';
 import { getTerminalThemePreset, resolveTerminalFontFamily, type TerminalCursorStyle } from './terminalThemes';
 
 export interface PtyContainerTarget {
@@ -547,6 +548,19 @@ export default function PtyTerminal({
           <ClipboardPaste className="h-3 w-3" />
           {tp.paste}
         </button>
+
+        <TerminalSnippetsPopover
+          language={language}
+          disabled={status !== 'connected'}
+          onInsert={(cmd) => {
+            sendRaw(cmd);
+            termRef.current?.focus();
+          }}
+          onRun={(cmd) => {
+            sendRaw(`${cmd}\r`);
+            termRef.current?.focus();
+          }}
+        />
 
         <div className="inline-flex items-center rounded-lg border border-white/10 bg-white/5 text-[11px]">
           <button

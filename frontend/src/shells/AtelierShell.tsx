@@ -25,6 +25,9 @@ import {
 import zentraLogo from '../assets/images/zentradeck-logo.png';
 import type { AppShellProps } from './types';
 import { getV05Strings } from '../v05I18n';
+import ServerGroupHeader from '../ServerGroupHeader';
+import { groupServersByName, useCollapsedServerGroups } from '../serverGroupUtils';
+import { getIssue29Strings } from '../issue29I18n';
 
 function formatRate(kbps: number): string {
   if (!kbps || kbps < 0) return '0 KB/s';
@@ -71,6 +74,8 @@ export default function AtelierShell({
 }: AppShellProps) {
   const [query, setQuery] = useState('');
   const v5 = getV05Strings(settings.language);
+  const i29 = getIssue29Strings(settings.language);
+  const { isCollapsed: isGroupCollapsed, toggleGroup: toggleServerGroup } = useCollapsedServerGroups();
   const visibleTabs = navTabs.filter((t) => !t.proOnly || isPro);
 
   const filteredServers = useMemo(() => {
@@ -84,16 +89,7 @@ export default function AtelierShell({
     );
   }, [servers, query]);
 
-  const onlineServers = useMemo(
-    () => filteredServers.filter((s) => metricsMap[s.id]?.online),
-    [filteredServers, metricsMap]
-  );
-  const offlineServers = useMemo(
-    () => filteredServers.filter((s) => !metricsMap[s.id]?.online),
-    [filteredServers, metricsMap]
-  );
-
-  const showCustomOverview =
+const showCustomOverview =
     viewPage === 'server' &&
     activeTab === 'overview' &&
     !!selectedServer &&
@@ -333,24 +329,29 @@ export default function AtelierShell({
             </button>
           </div>
 
-          <div className="flex-1 space-y-4 overflow-y-auto px-3 pb-3">
-            {onlineServers.length > 0 && (
-              <div className="space-y-1">
-                <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-[#78716c]">
-                  {labels.online} ({onlineServers.length})
+          <div className="flex-1 space-y-3 overflow-y-auto px-3 pb-3">
+            {groupServersByName(filteredServers, i29.ungrouped).map((bucket) => {
+              const collapsed = isGroupCollapsed(bucket.key);
+              const onlineInGroup = bucket.items.filter((s) => metricsMap[s.id]?.online).length;
+              const sorted = [...bucket.items].sort(
+                (a, b) => Number(Boolean(metricsMap[b.id]?.online)) - Number(Boolean(metricsMap[a.id]?.online))
+              );
+              return (
+                <div key={bucket.key} className="space-y-1">
+                  <ServerGroupHeader
+                    variant="atelier"
+                    label={bucket.label}
+                    language={settings.language}
+                    onlineCount={onlineInGroup}
+                    totalCount={bucket.items.length}
+                    collapsed={collapsed}
+                    onToggle={() => toggleServerGroup(bucket.key)}
+                    title={collapsed ? i29.expandGroup : i29.collapseGroup}
+                  />
+                  {!collapsed && sorted.map(renderServerRow)}
                 </div>
-                {onlineServers.map(renderServerRow)}
-              </div>
-            )}
-
-            {offlineServers.length > 0 && (
-              <div className="space-y-1">
-                <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-[#78716c]">
-                  {labels.offline} ({offlineServers.length})
-                </div>
-                {offlineServers.map(renderServerRow)}
-              </div>
-            )}
+              );
+            })}
           </div>
 
           <div className="space-y-2 border-t border-[#d6d1c6] p-3">

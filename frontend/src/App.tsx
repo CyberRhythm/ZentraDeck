@@ -105,6 +105,10 @@ import SftpManager from './SftpManager';
 import DockerPanel from './DockerPanel';
 import { getDockerStrings } from './dockerI18n';
 import DomainsPanel from './DomainsPanel';
+import ServerGroupHeader from './ServerGroupHeader';
+import ServerGroupPicker from './ServerGroupPicker';
+import { groupServersByName, useCollapsedServerGroups } from './serverGroupUtils';
+import { getIssue29Strings, localizeGroupName } from './issue29I18n';
 import { getDomainsStrings } from './domainsI18n';
 import { getAlertStrings } from './alertI18n';
 import { getSftpStrings } from './sftpI18n';
@@ -314,6 +318,7 @@ function HelpTip({ text }: { text: string }) {
 }
 
 export default function App() {
+  const { isCollapsed: isGroupCollapsed, toggleGroup: toggleServerGroup } = useCollapsedServerGroups();
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [settings, setSettings] = useState<main.AppSettings>(() =>
     main.AppSettings.createFrom({
@@ -2676,7 +2681,23 @@ export default function App() {
               <p className="text-xs font-medium text-slate-300">{t.noServers}</p>
             </div>
           ) : (
-            activeServers.map((srv) => {
+            groupServersByName(activeServers, getIssue29Strings(settings.language).ungrouped).map((bucket) => {
+              const groupCollapsed = isGroupCollapsed(bucket.key);
+              const onlineInGroup = bucket.items.filter((s) => metricsMap[s.id]?.online).length;
+              const i29 = getIssue29Strings(settings.language);
+              return (
+                <div key={bucket.key} className="space-y-1.5 pb-1">
+                  <ServerGroupHeader
+                    variant="glass"
+                    label={bucket.label}
+                    onlineCount={onlineInGroup}
+                    totalCount={bucket.items.length}
+                    collapsed={groupCollapsed}
+                    onToggle={() => toggleServerGroup(bucket.key)}
+                    title={groupCollapsed ? i29.expandGroup : i29.collapseGroup}
+                  />
+                  {!groupCollapsed &&
+                    bucket.items.map((srv) => {
               const m = metricsMap[srv.id];
               const isSelected = viewPage === 'server' && selectedServer?.id === srv.id;
               const isOnline = m?.online;
@@ -2752,7 +2773,7 @@ export default function App() {
                         </span>
                       )}
                       <span className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-slate-300">
-                        {srv.group}
+                        {localizeGroupName(srv.group, settings.language)}
                       </span>
                     </div>
                   </div>
@@ -2770,6 +2791,9 @@ export default function App() {
                       </div>
                     </div>
                   )}
+                </div>
+              );
+            })}
                 </div>
               );
             })
@@ -3029,15 +3053,13 @@ export default function App() {
                 </div>
                 <div>
                   <label className="mb-1 block text-slate-400">{t.group}</label>
-                  <input
-                    type="text"
-                    spellCheck={false}
+                  <ServerGroupPicker
                     value={serverForm.group}
-                    onChange={(e) =>
-                      setServerForm(main.ServerConfig.createFrom({ ...serverForm, group: e.target.value }))
+                    onChange={(nextGroup) =>
+                      setServerForm(main.ServerConfig.createFrom({ ...serverForm, group: nextGroup }))
                     }
-                    placeholder="Production"
-                    className="w-full rounded-xl border border-white/10 bg-slate-950/80 px-3 py-2 text-white outline-none focus:border-cyan-400/50"
+                    existingGroups={servers.map((s) => s.group)}
+                    language={settings.language}
                   />
                 </div>
               </div>

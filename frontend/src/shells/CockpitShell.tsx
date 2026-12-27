@@ -17,7 +17,11 @@ import {
 } from 'lucide-react';
 import zentraLogo from '../assets/images/zentradeck-logo.png';
 import type { AppShellProps } from './types';
+import { Fragment } from 'react';
 import { getV05Strings } from '../v05I18n';
+import ServerGroupHeader from '../ServerGroupHeader';
+import { groupServersByName, useCollapsedServerGroups } from '../serverGroupUtils';
+import { getIssue29Strings } from '../issue29I18n';
 
 function formatRate(kbps: number): string {
   if (!kbps || kbps < 0) return '0.0 KB/s';
@@ -71,6 +75,8 @@ export default function CockpitShell({
   children,
 }: AppShellProps) {
   const v5 = getV05Strings(settings.language);
+  const i29 = getIssue29Strings(settings.language);
+  const { isCollapsed: isGroupCollapsed, toggleGroup: toggleServerGroup } = useCollapsedServerGroups();
   const visibleTabs = navTabs.filter((t) => !t.proOnly || isPro);
   const onlineTotal = servers.filter((s) => metricsMap[s.id]?.online).length;
   const activePtyCount = Object.values(ptyStatusMap).filter((s) => s === 'connected').length;
@@ -118,7 +124,23 @@ export default function CockpitShell({
             </span>
           </button>
 
-          {servers.map((srv) => {
+          {groupServersByName(servers, i29.ungrouped).map((bucket) => {
+            const collapsed = isGroupCollapsed(bucket.key);
+            const onlineInGroup = bucket.items.filter((s) => metricsMap[s.id]?.online).length;
+            return (
+              <Fragment key={bucket.key}>
+                <ServerGroupHeader
+                  variant="cockpit"
+                  label={bucket.label}
+                    language={settings.language}
+                  onlineCount={onlineInGroup}
+                  totalCount={bucket.items.length}
+                  collapsed={collapsed}
+                  onToggle={() => toggleServerGroup(bucket.key)}
+                  title={collapsed ? i29.expandGroup : i29.collapseGroup}
+                />
+                {!collapsed &&
+                  bucket.items.map((srv) => {
             const m = metricsMap[srv.id];
             const isSelected = viewPage === 'server' && selectedServer?.id === srv.id;
             const ptyLive = ptyStatusMap[srv.id] === 'connected';
@@ -162,6 +184,9 @@ export default function CockpitShell({
                   </div>
                 )}
               </div>
+            );
+          })}
+              </Fragment>
             );
           })}
 
