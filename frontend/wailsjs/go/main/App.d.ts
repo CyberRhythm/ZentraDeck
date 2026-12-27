@@ -18,7 +18,11 @@ export function ControlDockerStack(arg1:string,arg2:string,arg3:string,arg4:bool
 
 export function ControlService(arg1:string,arg2:string,arg3:string):Promise<main.ActionResult>;
 
+export function CreateCaddyProxy(arg1:string,arg2:string,arg3:number):Promise<main.ActionResult>;
+
 export function CreateNginxProxy(arg1:string,arg2:string,arg3:number,arg4:boolean,arg5:boolean):Promise<main.ActionResult>;
+
+export function DeleteCaddySite(arg1:string,arg2:string):Promise<main.ActionResult>;
 
 export function DeleteCronJob(arg1:string,arg2:number):Promise<main.ActionResult>;
 
@@ -79,6 +83,8 @@ export function ImportServersFromFile(arg1:string,arg2:string):Promise<main.Impo
 export function ImportServersFromFilePQ(arg1:string,arg2:string,arg3:string):Promise<main.ImportSummary>;
 
 export function InspectVaultFile(arg1:string):Promise<main.VaultFileInfo>;
+
+export function InstallCaddy(arg1:string):Promise<main.ActionResult>;
 
 export function InstallDockerEngine(arg1:string):Promise<main.ActionResult>;
 
