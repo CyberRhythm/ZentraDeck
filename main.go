@@ -13,6 +13,12 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+const singleInstanceUniqueID = "com.cyberrhythm.zentradeck.single-instance.9f4e2a1b"
+
+func (a *App) onSecondInstanceLaunch(_ options.SecondInstanceData) {
+	a.showMainWindow()
+}
+
 func main() {
 	initMemoryProfile()
 	app := NewApp()
@@ -26,6 +32,10 @@ func main() {
 		BackgroundColour: &options.RGBA{R: 9, G: 13, B: 22, A: 255},
 		AssetServer: &assetserver.Options{
 			Assets: assets,
+		},
+		SingleInstanceLock: &options.SingleInstanceLock{
+			UniqueId:               singleInstanceUniqueID,
+			OnSecondInstanceLaunch: app.onSecondInstanceLaunch,
 		},
 		OnStartup:     app.startup,
 		OnBeforeClose: app.beforeClose,
