@@ -25,6 +25,9 @@ import {
 import zentraLogo from '../assets/images/zentradeck-logo.png';
 import type { AppShellProps } from './types';
 import { getV05Strings } from '../v05I18n';
+import ServerGroupHeader from '../ServerGroupHeader';
+import { groupServersByName, useCollapsedServerGroups } from '../serverGroupUtils';
+import { getIssue29Strings } from '../issue29I18n';
 
 function formatRate(kbps: number): string {
   if (!kbps || kbps < 0) return '0 KB/s';
@@ -152,6 +155,8 @@ export default function BentoDockShell({
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const switcherRef = useRef<HTMLDivElement | null>(null);
   const v5 = getV05Strings(settings.language);
+  const i29 = getIssue29Strings(settings.language);
+  const { isCollapsed: isGroupCollapsed, toggleGroup: toggleServerGroup } = useCollapsedServerGroups();
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -257,8 +262,24 @@ export default function BentoDockShell({
                   </div>
                 </div>
 
-                <div className="max-h-72 space-y-1 overflow-y-auto pr-0.5">
-                  {servers.map((srv) => {
+                <div className="max-h-72 space-y-2 overflow-y-auto pr-0.5">
+                  {groupServersByName(servers, i29.ungrouped).map((bucket) => {
+                    const collapsed = isGroupCollapsed(bucket.key);
+                    const onlineInGroup = bucket.items.filter((s) => metricsMap[s.id]?.online).length;
+                    return (
+                      <div key={bucket.key} className="space-y-1">
+                        <ServerGroupHeader
+                          variant="bento"
+                          label={bucket.label}
+                    language={settings.language}
+                          onlineCount={onlineInGroup}
+                          totalCount={bucket.items.length}
+                          collapsed={collapsed}
+                          onToggle={() => toggleServerGroup(bucket.key)}
+                          title={collapsed ? i29.expandGroup : i29.collapseGroup}
+                        />
+                        {!collapsed &&
+                          bucket.items.map((srv) => {
                     const m = metricsMap[srv.id];
                     const active = viewPage === 'server' && selectedServer?.id === srv.id;
                     return (
@@ -331,6 +352,9 @@ export default function BentoDockShell({
                             </>
                           )}
                         </div>
+                      </div>
+                    );
+                  })}
                       </div>
                     );
                   })}
