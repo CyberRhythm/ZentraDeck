@@ -34,8 +34,16 @@ export function ControlService(arg1, arg2, arg3) {
   return window['go']['main']['App']['ControlService'](arg1, arg2, arg3);
 }
 
+export function CreateCaddyProxy(arg1, arg2, arg3) {
+  return window['go']['main']['App']['CreateCaddyProxy'](arg1, arg2, arg3);
+}
+
 export function CreateNginxProxy(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['main']['App']['CreateNginxProxy'](arg1, arg2, arg3, arg4, arg5);
+}
+
+export function DeleteCaddySite(arg1, arg2) {
+  return window['go']['main']['App']['DeleteCaddySite'](arg1, arg2);
 }
 
 export function DeleteCronJob(arg1, arg2) {
@@ -156,6 +164,10 @@ export function ImportServersFromFilePQ(arg1, arg2, arg3) {
 
 export function InspectVaultFile(arg1) {
   return window['go']['main']['App']['InspectVaultFile'](arg1);
+}
+
+export function InstallCaddy(arg1) {
+  return window['go']['main']['App']['InstallCaddy'](arg1);
 }
 
 export function InstallDockerEngine(arg1) {

@@ -456,6 +456,7 @@ export namespace main {
 	    renewalConfPath: string;
 	    webSocket: boolean;
 	    forceHttps: boolean;
+	    proxyType: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new DomainSiteInfo(source);
@@ -478,6 +479,7 @@ export namespace main {
 	        this.renewalConfPath = source["renewalConfPath"];
 	        this.webSocket = source["webSocket"];
 	        this.forceHttps = source["forceHttps"];
+	        this.proxyType = source["proxyType"];
 	    }
 	}
 	export class DomainsOverviewResult {
@@ -486,6 +488,8 @@ export namespace main {
 	    nginxRunning: boolean;
 	    certbotInstalled: boolean;
 	    certbotTimerActive: boolean;
+	    caddyInstalled: boolean;
+	    caddyRunning: boolean;
 	    domains: DomainSiteInfo[];
 	    error: string;
 	
@@ -500,6 +504,8 @@ export namespace main {
 	        this.nginxRunning = source["nginxRunning"];
 	        this.certbotInstalled = source["certbotInstalled"];
 	        this.certbotTimerActive = source["certbotTimerActive"];
+	        this.caddyInstalled = source["caddyInstalled"];
+	        this.caddyRunning = source["caddyRunning"];
 	        this.domains = this.convertValues(source["domains"], DomainSiteInfo);
 	        this.error = source["error"];
 	    }

@@ -27,6 +27,7 @@ type DomainSiteInfo struct {
 	RenewalConfPath string `json:"renewalConfPath"`
 	WebSocket       bool   `json:"webSocket"`
 	ForceHTTPS      bool   `json:"forceHttps"`
+	ProxyType       string `json:"proxyType"`
 }
 
 type DomainsOverviewResult struct {
@@ -35,6 +36,8 @@ type DomainsOverviewResult struct {
 	NginxRunning       bool             `json:"nginxRunning"`
 	CertbotInstalled   bool             `json:"certbotInstalled"`
 	CertbotTimerActive bool             `json:"certbotTimerActive"`
+	CaddyInstalled     bool             `json:"caddyInstalled"`
+	CaddyRunning       bool             `json:"caddyRunning"`
 	Domains            []DomainSiteInfo `json:"domains"`
 	Error              string           `json:"error"`
 }
@@ -147,6 +150,24 @@ func seedDemoDomains() []DomainSiteInfo {
 			AutoRenew:    false,
 			WebSocket:    false,
 			ForceHTTPS:   false,
+			ProxyType:    "nginx",
+		},
+		{
+			Domain:       "caddy.zentradeck.dev",
+			ConfigName:   "caddy.zentradeck.dev",
+			ConfigPath:   "/etc/caddy/Caddyfile",
+			Enabled:      true,
+			ProxyPass:    "127.0.0.1:8080",
+			UpstreamPort: 8080,
+			HasSSL:       true,
+			SSLIssuer:    "Caddy Auto-HTTPS",
+			SSLExpiresAt: "Auto-managed",
+			SSLDaysLeft:  90,
+			SSLStatus:    "valid",
+			AutoRenew:    true,
+			WebSocket:    true,
+			ForceHTTPS:   true,
+			ProxyType:    "caddy",
 		},
 	}
 }
@@ -171,7 +192,7 @@ func parseDomainsOverviewOutput(raw string, now time.Time) DomainsOverviewResult
 	for _, line := range strings.Split(strings.ReplaceAll(raw, "\r\n", "\n"), "\n") {
 		t := strings.TrimSpace(line)
 		switch t {
-		case "===META===", "===SITES===", "===CERTS===", "===RENEW===":
+		case "===META===", "===SITES===", "===CERTS===", "===RENEW===", "===CADDY_SITES===":
 			cur = t
 			continue
 		}
@@ -196,6 +217,10 @@ func parseDomainsOverviewOutput(raw string, now time.Time) DomainsOverviewResult
 			res.CertbotInstalled = v == "1"
 		case "CERTBOT_TIMER":
 			res.CertbotTimerActive = v == "1"
+		case "CADDY_INSTALLED":
+			res.CaddyInstalled = v == "1"
+		case "CADDY_RUNNING":
+			res.CaddyRunning = v == "1"
 		}
 	}
 
@@ -292,6 +317,7 @@ func parseDomainsOverviewOutput(raw string, now time.Time) DomainsOverviewResult
 			SSLStatus:    "none",
 			WebSocket:    ws,
 			ForceHTTPS:   forceHTTPS,
+			ProxyType:    "nginx",
 		}
 
 		if cm, ok := certsByDomain[dom]; ok {
@@ -310,6 +336,15 @@ func parseDomainsOverviewOutput(raw string, now time.Time) DomainsOverviewResult
 
 		seenDomains[dom] = true
 		res.Domains = append(res.Domains, site)
+	}
+
+	// Include Caddy sites parsed from /etc/caddy/Caddyfile
+	for _, cs := range parseCaddySitesFromLines(sections["===CADDY_SITES==="]) {
+		if seenDomains[cs.Domain] {
+			continue
+		}
+		seenDomains[cs.Domain] = true
+		res.Domains = append(res.Domains, cs)
 	}
 
 	// Include standalone Let's Encrypt certs that don't have a matched Nginx site
@@ -359,6 +394,8 @@ func (a *App) GetDomainsOverview(serverID string) DomainsOverviewResult {
 			NginxRunning:       true,
 			CertbotInstalled:   true,
 			CertbotTimerActive: true,
+			CaddyInstalled:     true,
+			CaddyRunning:       true,
 			Domains:            cloned,
 		}
 	}
@@ -368,6 +405,8 @@ if command -v nginx >/dev/null 2>&1; then echo "NGINX_INSTALLED=1"; else echo "N
 if systemctl is-active --quiet nginx 2>/dev/null || pgrep -x nginx >/dev/null 2>&1; then echo "NGINX_RUNNING=1"; else echo "NGINX_RUNNING=0"; fi
 if command -v certbot >/dev/null 2>&1; then echo "CERTBOT_INSTALLED=1"; else echo "CERTBOT_INSTALLED=0"; fi
 if systemctl is-active --quiet certbot.timer 2>/dev/null || systemctl is-enabled --quiet certbot.timer 2>/dev/null || grep -rq "certbot" /etc/cron* /var/spool/cron 2>/dev/null; then echo "CERTBOT_TIMER=1"; else echo "CERTBOT_TIMER=0"; fi
+if command -v caddy >/dev/null 2>&1; then echo "CADDY_INSTALLED=1"; else echo "CADDY_INSTALLED=0"; fi
+if systemctl is-active --quiet caddy 2>/dev/null || pgrep -x caddy >/dev/null 2>&1; then echo "CADDY_RUNNING=1"; else echo "CADDY_RUNNING=0"; fi
 
 echo "===SITES==="
 scan_nginx_file() {
@@ -420,6 +459,30 @@ if [ -d /etc/letsencrypt/renewal ]; then
       echo "$dom|$rf|1"
     fi
   done
+fi
+
+echo "===CADDY_SITES==="
+if [ -f /etc/caddy/Caddyfile ]; then
+  awk '
+    /^[[:space:]]*#/ || /^[[:space:]]*$/ { next }
+    /\{[[:space:]]*$/ {
+      line=$0; sub(/\{[[:space:]]*$/, "", line); gsub(/^[[:space:]]+|[[:space:]]+$/, "", line)
+      if (line != "" && line !~ /^:/ && line !~ /^\(/ && line !~ /^http:\/\//) {
+        dom=line; sub(/^https?:\/\//, "", dom); sub(/[,[:space:]].*/, "", dom)
+        inblk=1; target=""
+      }
+      next
+    }
+    inblk && /reverse_proxy/ {
+      for (i=1; i<=NF; i++) {
+        if ($i == "reverse_proxy" && (i+1)<=NF) { target=$(i+1); break }
+      }
+    }
+    inblk && /^[[:space:]]*\}[[:space:]]*$/ {
+      if (dom != "") { print dom "|" target "|/etc/caddy/Caddyfile" }
+      inblk=0; dom=""; target=""
+    }
+  ' /etc/caddy/Caddyfile 2>/dev/null
 fi`
 
 	out, err := a.runSSHCommand(cfg, script)

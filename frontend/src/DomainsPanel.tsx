@@ -15,9 +15,12 @@ import {
   X,
 } from 'lucide-react';
 import {
+  CreateCaddyProxy,
   CreateNginxProxy,
+  DeleteCaddySite,
   DeleteNginxSite,
   GetDomainsOverview,
+  InstallCaddy,
   InstallNginxCertbot,
   IssueOrRenewSSL,
   SetDomainAutoRenew,
@@ -26,6 +29,7 @@ import {
 import { main } from '../wailsjs/go/models';
 import { LanguageCode } from './i18n';
 import { getDomainsStrings } from './domainsI18n';
+import { getCaddyStrings } from './caddyI18n';
 import ModalPortal from './ModalPortal';
 
 interface DomainsPanelProps {
@@ -58,22 +62,25 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
   pushToast,
 }) => {
   const ds = getDomainsStrings(lang);
+  const cs = getCaddyStrings(lang);
 
   const [overview, setOverview] = useState<main.DomainsOverviewResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [installing, setInstalling] = useState(false);
+  const [installingCaddy, setInstallingCaddy] = useState(false);
   const [busyDomain, setBusyDomain] = useState<string | null>(null);
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
 
   // Create Proxy modal
   const [createOpen, setCreateOpen] = useState(false);
+  const [formEngine, setFormEngine] = useState<'nginx' | 'caddy'>('nginx');
   const [formDomain, setFormDomain] = useState('');
   const [formPort, setFormPort] = useState('3000');
   const [formWs, setFormWs] = useState(true);
   const [formForceHttps, setFormForceHttps] = useState(true);
   const [savingProxy, setSavingProxy] = useState(false);
 
-  // SSL modal
+  // SSL modal (Nginx / Certbot)
   const [sslTarget, setSslTarget] = useState<main.DomainSiteInfo | null>(null);
   const [sslEmail, setSslEmail] = useState('');
   const [sslForce, setSslForce] = useState(false);
@@ -100,12 +107,28 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
     void loadOverview();
   }, [serverId]);
 
+  const hasAnyProxy = Boolean(overview?.nginxInstalled || overview?.caddyInstalled);
+
+  const openCreateModal = () => {
+    if (overview?.caddyInstalled && !overview?.nginxInstalled) {
+      setFormEngine('caddy');
+    } else {
+      setFormEngine('nginx');
+    }
+    setCreateOpen(true);
+  };
+
   useEffect(() => {
     if (prefillPort && prefillPort > 0) {
       setFormPort(String(prefillPort));
       if (prefillName && !formDomain) {
         const clean = prefillName.toLowerCase().replace(/[^a-z0-9-]/g, '');
         if (clean) setFormDomain(`${clean}.example.com`);
+      }
+      if (overview?.caddyInstalled && !overview?.nginxInstalled) {
+        setFormEngine('caddy');
+      } else {
+        setFormEngine('nginx');
       }
       setCreateOpen(true);
       onConsumePrefill?.();
@@ -120,7 +143,7 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
 
   const domains = overview?.domains || [];
   const sslActiveCount = domains.filter((d) => d.hasSsl && d.sslDaysLeft > 0).length;
-  const expiringCount = domains.filter((d) => d.hasSsl && d.sslDaysLeft <= 30).length;
+  const expiringCount = domains.filter((d) => d.proxyType !== 'caddy' && d.hasSsl && d.sslDaysLeft <= 30).length;
   const autoRenewCount = domains.filter((d) => d.autoRenew).length;
 
   const copyCommand = (id: string, cmd: string) => {
@@ -135,9 +158,14 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
     if (!formDomain.trim() || isNaN(portNum)) return;
     setSavingProxy(true);
     try {
-      const res = await CreateNginxProxy(serverId, formDomain.trim(), portNum, formWs, formForceHttps);
+      const domainClean = formDomain.trim();
+      const res =
+        formEngine === 'caddy'
+          ? await CreateCaddyProxy(serverId, domainClean, portNum)
+          : await CreateNginxProxy(serverId, domainClean, portNum, formWs, formForceHttps);
       if (res.success) {
-        pushToast('success', ds.toastProxySaved.replace('{domain}', formDomain.trim()));
+        const tpl = formEngine === 'caddy' ? cs.toastCaddySaved : ds.toastProxySaved;
+        pushToast('success', tpl.replace('{domain}', domainClean));
         setCreateOpen(false);
         setFormDomain('');
         await loadOverview();
@@ -209,9 +237,13 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
     if (!deleteTarget) return;
     setBusyDomain(deleteTarget.domain);
     try {
-      const res = await DeleteNginxSite(serverId, deleteTarget.configName || deleteTarget.domain);
+      const isCaddy = deleteTarget.proxyType === 'caddy';
+      const res = isCaddy
+        ? await DeleteCaddySite(serverId, deleteTarget.domain)
+        : await DeleteNginxSite(serverId, deleteTarget.configName || deleteTarget.domain);
       if (res.success) {
-        pushToast('success', ds.toastSiteDeleted.replace('{domain}', deleteTarget.domain));
+        const tpl = isCaddy ? cs.toastCaddyDeleted : ds.toastSiteDeleted;
+        pushToast('success', tpl.replace('{domain}', deleteTarget.domain));
         setDeleteTarget(null);
         await loadOverview();
       } else {
@@ -225,6 +257,14 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
   };
 
   const renderSslBadge = (d: main.DomainSiteInfo) => {
+    if (d.proxyType === 'caddy') {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400/35 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
+          <ShieldCheck className="h-3 w-3" />
+          {cs.autoHttpsBadge}
+        </span>
+      );
+    }
     if (!d.hasSsl || d.sslStatus === 'none') {
       return (
         <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-slate-400">
@@ -273,15 +313,15 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
           <div>
             <h3 className="flex items-center gap-2 text-sm font-bold text-white">
               <Globe className="h-4 w-4 text-cyan-400" />
-              {ds.title}
+              {cs.panelTitle}
             </h3>
-            <p className="mt-1 text-xs text-slate-400">{ds.subtitle}</p>
+            <p className="mt-1 text-xs text-slate-400">{cs.panelSubtitle}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {overview?.nginxInstalled && (
+            {hasAnyProxy && (
               <button
                 type="button"
-                onClick={() => setCreateOpen(true)}
+                onClick={openCreateModal}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 px-3.5 py-1.5 text-xs font-semibold text-white shadow transition hover:brightness-110"
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -307,21 +347,47 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
               className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-medium ${
                 overview.nginxRunning
                   ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300'
-                  : 'border-rose-400/30 bg-rose-500/10 text-rose-200'
+                  : overview.nginxInstalled
+                  ? 'border-rose-400/30 bg-rose-500/10 text-rose-200'
+                  : 'border-white/10 bg-white/5 text-slate-400'
               }`}
             >
-              <span className={`h-2 w-2 rounded-full ${overview.nginxRunning ? 'bg-emerald-400' : 'bg-rose-400'}`} />
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  overview.nginxRunning ? 'bg-emerald-400' : overview.nginxInstalled ? 'bg-rose-400' : 'bg-slate-500'
+                }`}
+              />
               {ds.nginxStatus}: {overview.nginxInstalled ? (overview.nginxRunning ? ds.running : ds.stopped) : ds.notInstalled}
             </span>
+
             <span
               className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-medium ${
-                overview.certbotInstalled
-                  ? 'border-cyan-400/30 bg-cyan-500/10 text-cyan-200'
-                  : 'border-amber-400/30 bg-amber-500/10 text-amber-200'
+                overview.caddyRunning
+                  ? 'border-teal-400/35 bg-teal-500/15 text-teal-200'
+                  : overview.caddyInstalled
+                  ? 'border-rose-400/30 bg-rose-500/10 text-rose-200'
+                  : 'border-white/10 bg-white/5 text-slate-400'
               }`}
             >
-              {ds.certbotStatus}: {overview.certbotInstalled ? ds.installed : ds.notInstalled}
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  overview.caddyRunning ? 'bg-teal-400' : overview.caddyInstalled ? 'bg-rose-400' : 'bg-slate-500'
+                }`}
+              />
+              {cs.caddyStatus}: {overview.caddyInstalled ? (overview.caddyRunning ? ds.running : ds.stopped) : ds.notInstalled}
             </span>
+
+            {(overview.nginxInstalled || overview.certbotInstalled) && (
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-medium ${
+                  overview.certbotInstalled
+                    ? 'border-cyan-400/30 bg-cyan-500/10 text-cyan-200'
+                    : 'border-amber-400/30 bg-amber-500/10 text-amber-200'
+                }`}
+              >
+                {ds.certbotStatus}: {overview.certbotInstalled ? ds.installed : ds.notInstalled}
+              </span>
+            )}
             {overview.certbotInstalled && (
               <span
                 className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-medium ${
@@ -337,7 +403,7 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
         )}
 
         {/* KPI Cards */}
-        {overview?.nginxInstalled && (
+        {hasAnyProxy && (
           <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
               <div className="text-[11px] text-slate-400">{ds.totalDomains}</div>
@@ -365,43 +431,64 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
           <RefreshCw className="h-4 w-4 animate-spin text-cyan-400" />
           <span>Loading...</span>
         </div>
-      ) : overview && !overview.nginxInstalled ? (
+      ) : overview && !hasAnyProxy ? (
         <div className="rounded-2xl border border-dashed border-white/15 bg-slate-900/60 px-6 py-10 text-center">
           <Globe className="mx-auto mb-3 h-9 w-9 text-cyan-400/80" />
-          <h4 className="text-sm font-bold text-white">{ds.installStackTitle}</h4>
+          <h4 className="text-sm font-bold text-white">{cs.installStackTitleAny}</h4>
           <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-400">
-            {ds.installStackDesc}
+            {cs.installStackDescAny}
           </p>
-          <div
-            dir="ltr"
-            className="mx-auto mt-3 max-w-lg rounded-xl border border-white/10 bg-black/40 px-3 py-2 font-mono text-[11px] text-amber-200"
-          >
-            apt-get install -y nginx certbot python3-certbot-nginx &amp;&amp; systemctl enable --now nginx certbot.timer
-          </div>
-          <button
-            type="button"
-            disabled={installing}
-            onClick={async () => {
-              setInstalling(true);
-              try {
-                const res = await InstallNginxCertbot(serverId);
-                if (res.success) {
-                  pushToast('success', ds.toastStackInstalled);
-                  await loadOverview();
-                } else {
-                  pushToast('error', res.message);
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              disabled={installing || installingCaddy}
+              onClick={async () => {
+                setInstalling(true);
+                try {
+                  const res = await InstallNginxCertbot(serverId);
+                  if (res.success) {
+                    pushToast('success', ds.toastStackInstalled);
+                    await loadOverview();
+                  } else {
+                    pushToast('error', res.message);
+                  }
+                } catch (err) {
+                  pushToast('error', String(err));
+                } finally {
+                  setInstalling(false);
                 }
-              } catch (err) {
-                pushToast('error', String(err));
-              } finally {
-                setInstalling(false);
-              }
-            }}
-            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 px-5 py-2 text-xs font-semibold text-white shadow transition hover:brightness-110 disabled:opacity-50"
-          >
-            <Sparkles className={`h-3.5 w-3.5 ${installing ? 'animate-spin' : ''}`} />
-            {installing ? ds.installingStack : ds.installStackBtn}
-          </button>
+              }}
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 px-5 py-2 text-xs font-semibold text-white shadow transition hover:brightness-110 disabled:opacity-50"
+            >
+              <Sparkles className={`h-3.5 w-3.5 ${installing ? 'animate-spin' : ''}`} />
+              {installing ? ds.installingStack : ds.installStackBtn}
+            </button>
+
+            <button
+              type="button"
+              disabled={installing || installingCaddy}
+              onClick={async () => {
+                setInstallingCaddy(true);
+                try {
+                  const res = await InstallCaddy(serverId);
+                  if (res.success) {
+                    pushToast('success', cs.toastCaddyInstalled);
+                    await loadOverview();
+                  } else {
+                    pushToast('error', res.message);
+                  }
+                } catch (err) {
+                  pushToast('error', String(err));
+                } finally {
+                  setInstallingCaddy(false);
+                }
+              }}
+              className="inline-flex items-center gap-2 rounded-xl border border-teal-400/40 bg-teal-500/20 px-5 py-2 text-xs font-semibold text-teal-100 shadow transition hover:bg-teal-500/30 disabled:opacity-50"
+            >
+              <Sparkles className={`h-3.5 w-3.5 ${installingCaddy ? 'animate-spin' : ''}`} />
+              {installingCaddy ? cs.installingCaddy : cs.installCaddyBtn}
+            </button>
+          </div>
         </div>
       ) : domains.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-white/10 bg-slate-900/60 px-6 py-10 text-center text-xs text-slate-400">
@@ -410,13 +497,16 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
       ) : (
         <div className="space-y-2.5">
           {domains.map((d) => {
+            const isCaddy = d.proxyType === 'caddy';
             const isBusy = busyDomain === d.domain;
-            const renewCmd = d.hasSsl
+            const previewCmd = isCaddy
+              ? 'caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy'
+              : d.hasSsl
               ? `certbot renew --cert-name ${d.domain} --force-renewal`
               : `certbot --nginx -d ${d.domain} --redirect`;
             return (
               <div
-                key={`${d.domain}-${d.configName}`}
+                key={`${d.proxyType || 'nginx'}-${d.domain}-${d.configName}`}
                 className="rounded-2xl border border-white/10 bg-slate-900/60 p-4 text-xs backdrop-blur-xl"
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -429,6 +519,15 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
                       />
                       <span dir="ltr" className="font-mono text-sm font-bold text-white">
                         {d.domain}
+                      </span>
+                      <span
+                        className={`rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                          isCaddy
+                            ? 'border-teal-400/35 bg-teal-500/15 text-teal-200'
+                            : 'border-cyan-400/25 bg-cyan-500/10 text-cyan-200'
+                        }`}
+                      >
+                        {isCaddy ? cs.caddyBadge : cs.nginxBadge}
                       </span>
                       {renderSslBadge(d)}
                       {d.webSocket && (
@@ -457,8 +556,8 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
 
                   {/* Per-Domain Controls */}
                   <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    {/* Auto-Renew 1-Click Switch */}
-                    {d.hasSsl && (
+                    {/* Auto-Renew 1-Click Switch (Nginx/Certbot only) */}
+                    {!isCaddy && d.hasSsl && (
                       <button
                         type="button"
                         disabled={isBusy}
@@ -479,22 +578,24 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
                       </button>
                     )}
 
-                    {/* Issue / Renew SSL */}
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => {
-                        setSslTarget(d);
-                        setSslForce(d.hasSsl);
-                      }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-50"
-                    >
-                      <Lock className="h-3 w-3" />
-                      {d.hasSsl ? ds.renewSsl : ds.issueSsl}
-                    </button>
+                    {/* Issue / Renew SSL (Nginx/Certbot only) */}
+                    {!isCaddy && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => {
+                          setSslTarget(d);
+                          setSslForce(d.hasSsl);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-50"
+                      >
+                        <Lock className="h-3 w-3" />
+                        {d.hasSsl ? ds.renewSsl : ds.issueSsl}
+                      </button>
+                    )}
 
-                    {/* Enable / Disable Site */}
-                    {d.configPath && (
+                    {/* Enable / Disable Site (Nginx only) */}
+                    {!isCaddy && d.configPath && (
                       <button
                         type="button"
                         disabled={isBusy}
@@ -523,11 +624,11 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
                 {/* Transparent Linux Command Preview Strip */}
                 <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/35 px-3 py-1.5">
                   <code dir="ltr" className="truncate font-mono text-[11px] text-amber-200/90">
-                    $ {renewCmd}
+                    $ {previewCmd}
                   </code>
                   <button
                     type="button"
-                    onClick={() => copyCommand(d.domain, renewCmd)}
+                    onClick={() => copyCommand(d.domain, previewCmd)}
                     className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[10px] text-slate-400 hover:bg-white/10 hover:text-white"
                   >
                     {copiedCmd === d.domain ? (
@@ -556,7 +657,7 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
             <div className="flex items-center justify-between">
               <h4 className="flex items-center gap-2 text-sm font-bold text-white">
                 <Globe className="h-4 w-4 text-cyan-400" />
-                {ds.createTitle}
+                {formEngine === 'caddy' ? cs.createCaddyTitle : ds.createTitle}
               </h4>
               <button
                 type="button"
@@ -568,6 +669,43 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
             </div>
 
             <div className="mt-4 space-y-3 text-xs">
+              {/* Engine Selector: Nginx vs Caddy */}
+              <div>
+                <label className="mb-1.5 block text-[11px] font-medium text-slate-300">{cs.proxyEngineLabel}</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={!overview?.nginxInstalled}
+                    onClick={() => setFormEngine('nginx')}
+                    className={`rounded-xl border px-3 py-2 text-left text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                      formEngine === 'nginx'
+                        ? 'border-cyan-400/60 bg-cyan-500/15 text-cyan-100'
+                        : 'border-white/10 bg-slate-950/60 text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <div>{cs.engineNginx}</div>
+                    {!overview?.nginxInstalled && (
+                      <div className="mt-0.5 text-[10px] font-normal text-slate-500">{cs.notInstalledTag}</div>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!overview?.caddyInstalled}
+                    onClick={() => setFormEngine('caddy')}
+                    className={`rounded-xl border px-3 py-2 text-left text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                      formEngine === 'caddy'
+                        ? 'border-teal-400/60 bg-teal-500/15 text-teal-100'
+                        : 'border-white/10 bg-slate-950/60 text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <div>{cs.engineCaddy}</div>
+                    {!overview?.caddyInstalled && (
+                      <div className="mt-0.5 text-[10px] font-normal text-slate-500">{cs.notInstalledTag}</div>
+                    )}
+                  </button>
+                </div>
+              </div>
+
               <div>
                 <label className="mb-1 block text-[11px] font-medium text-slate-300">{ds.domainLabel}</label>
                 <input
@@ -613,30 +751,40 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
                 </div>
               )}
 
-              <label className="flex cursor-pointer items-center gap-2 text-slate-200">
-                <input
-                  type="checkbox"
-                  checked={formWs}
-                  onChange={(e) => setFormWs(e.target.checked)}
-                  className="accent-cyan-500"
-                />
-                <span>{ds.websocketLabel}</span>
-              </label>
+              {formEngine === 'caddy' ? (
+                <div className="rounded-xl border border-teal-400/25 bg-teal-500/10 px-3 py-2 text-[11px] leading-relaxed text-teal-100">
+                  {cs.caddyAutoHttpsNote}
+                </div>
+              ) : (
+                <>
+                  <label className="flex cursor-pointer items-center gap-2 text-slate-200">
+                    <input
+                      type="checkbox"
+                      checked={formWs}
+                      onChange={(e) => setFormWs(e.target.checked)}
+                      className="accent-cyan-500"
+                    />
+                    <span>{ds.websocketLabel}</span>
+                  </label>
 
-              <label className="flex cursor-pointer items-center gap-2 text-slate-200">
-                <input
-                  type="checkbox"
-                  checked={formForceHttps}
-                  onChange={(e) => setFormForceHttps(e.target.checked)}
-                  className="accent-cyan-500"
-                />
-                <span>{ds.forceHttpsLabel}</span>
-              </label>
+                  <label className="flex cursor-pointer items-center gap-2 text-slate-200">
+                    <input
+                      type="checkbox"
+                      checked={formForceHttps}
+                      onChange={(e) => setFormForceHttps(e.target.checked)}
+                      className="accent-cyan-500"
+                    />
+                    <span>{ds.forceHttpsLabel}</span>
+                  </label>
+                </>
+              )}
 
               <div className="rounded-xl border border-white/10 bg-black/40 p-2.5">
                 <div className="text-[10px] uppercase tracking-wider text-slate-400">{ds.commandPreview}</div>
                 <code dir="ltr" className="mt-1 block break-all font-mono text-[11px] text-amber-200">
-                  ln -sf /etc/nginx/sites-available/{formDomain.trim() || 'domain.com'} /etc/nginx/sites-enabled/ &amp;&amp; nginx -t &amp;&amp; systemctl reload nginx
+                  {formEngine === 'caddy'
+                    ? `caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy  # ${formDomain.trim() || 'domain.com'} -> 127.0.0.1:${formPort || '3000'}`
+                    : `ln -sf /etc/nginx/sites-available/${formDomain.trim() || 'domain.com'} /etc/nginx/sites-enabled/ && nginx -t && systemctl reload nginx`}
                 </code>
               </div>
             </div>
@@ -654,7 +802,7 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
                 disabled={savingProxy}
                 className="rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 px-5 py-2 text-xs font-semibold text-white shadow transition hover:brightness-110 disabled:opacity-50"
               >
-                {savingProxy ? ds.saving : ds.saveProxy}
+                {savingProxy ? ds.saving : formEngine === 'caddy' ? cs.saveCaddyProxy : ds.saveProxy}
               </button>
             </div>
           </form>
@@ -760,7 +908,9 @@ const DomainsPanel: React.FC<DomainsPanelProps> = ({
             <div className="mt-3 rounded-xl border border-white/10 bg-black/40 p-2.5">
               <div className="text-[10px] uppercase tracking-wider text-slate-400">{ds.commandPreview}</div>
               <code dir="ltr" className="mt-1 block break-all font-mono text-[11px] text-amber-200">
-                rm -f /etc/nginx/sites-enabled/{deleteTarget.configName} /etc/nginx/sites-available/{deleteTarget.configName} &amp;&amp; nginx -t &amp;&amp; systemctl reload nginx
+                {deleteTarget.proxyType === 'caddy'
+                  ? `caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy  # remove ${deleteTarget.domain}`
+                  : `rm -f /etc/nginx/sites-enabled/${deleteTarget.configName} /etc/nginx/sites-available/${deleteTarget.configName} && nginx -t && systemctl reload nginx`}
               </code>
             </div>
             <div className="mt-5 flex justify-end gap-2">
