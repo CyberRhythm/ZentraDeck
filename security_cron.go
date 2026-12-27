@@ -140,14 +140,27 @@ fi
 
 echo "===FW==="
 FW="none"
-if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -qi "Status: active"; then
-  FW="ufw"
-elif systemctl is-active --quiet firewalld 2>/dev/null; then
-  FW="firewalld"
-elif systemctl is-active --quiet nftables 2>/dev/null; then
-  FW="nftables"
-elif iptables -L INPUT -n 2>/dev/null | grep -qE "DROP|REJECT"; then
-  FW="iptables"
+UFW_BIN=$(command -v ufw 2>/dev/null || true)
+if [ -z "$UFW_BIN" ] && [ -x /usr/sbin/ufw ]; then UFW_BIN="/usr/sbin/ufw"; fi
+if [ -z "$UFW_BIN" ] && [ -x /sbin/ufw ]; then UFW_BIN="/sbin/ufw"; fi
+if [ -n "$UFW_BIN" ]; then
+  UFW_OUT=$("$UFW_BIN" status 2>/dev/null || sudo -n "$UFW_BIN" status 2>/dev/null || true)
+  if echo "$UFW_OUT" | grep -qi "Status: active"; then
+    FW="ufw"
+  elif echo "$UFW_OUT" | grep -qi "Status: inactive"; then
+    FW="none"
+  elif [ -r /etc/ufw/ufw.conf ] && grep -qiE "^[[:space:]]*ENABLED[[:space:]]*=[[:space:]]*yes" /etc/ufw/ufw.conf 2>/dev/null; then
+    FW="ufw"
+  fi
+fi
+if [ "$FW" = "none" ]; then
+  if systemctl is-active --quiet firewalld 2>/dev/null; then
+    FW="firewalld"
+  elif systemctl is-active --quiet nftables 2>/dev/null; then
+    FW="nftables"
+  elif (iptables -L INPUT -n 2>/dev/null || sudo -n iptables -L INPUT -n 2>/dev/null || /usr/sbin/iptables -L INPUT -n 2>/dev/null) | grep -qE "DROP|REJECT"; then
+    FW="iptables"
+  fi
 fi
 echo "FW=$FW"
 
@@ -266,17 +279,9 @@ fi
 
 	// 4. Firewall (15 pts)
 	fw := parseKVLine(sec["FW"], "FW")
-	if fw != "" && fw != "none" {
-		score += 15
-		rep.Checks = append(rep.Checks, SecurityCheckItem{
-			ID: "firewall", Status: "pass", Points: 15, MaxPts: 15, Value: fw,
-		})
-	} else {
-		rep.Checks = append(rep.Checks, SecurityCheckItem{
-			ID: "firewall", Status: "fail", Points: 0, MaxPts: 15, Value: "none detected",
-			FixHint: "sudo ufw allow 22/tcp && sudo ufw enable",
-		})
-	}
+	fwCheck := buildFirewallCheck(fw)
+	score += fwCheck.Points
+	rep.Checks = append(rep.Checks, fwCheck)
 
 	// 5. Pending Security Updates (15 pts)
 	updStr := parseKVLine(sec["UPDATES"], "SEC_UPD")
@@ -737,4 +742,17 @@ func (a *App) DeleteCronJob(serverID string, lineIndex int) ActionResult {
 		return ActionResult{Success: false, Message: err.Error()}
 	}
 	return ActionResult{Success: true, Message: "Cron job deleted"}
+}
+
+func buildFirewallCheck(fw string) SecurityCheckItem {
+	fw = strings.TrimSpace(fw)
+	if fw != "" && fw != "none" {
+		return SecurityCheckItem{
+			ID: "firewall", Status: "pass", Points: 15, MaxPts: 15, Value: fw,
+		}
+	}
+	return SecurityCheckItem{
+		ID: "firewall", Status: "fail", Points: 0, MaxPts: 15, Value: "none detected",
+		FixHint: "sudo ufw allow OpenSSH && sudo ufw enable",
+	}
 }
