@@ -113,7 +113,7 @@ export default function PtyTerminal({
   terminalFont = 'auto',
   terminalFontSize = 13,
   terminalCursor = 'bar',
-  uiTheme = 'carbon',
+  uiTheme = 'bento',
 }: PtyTerminalProps) {
   const tp = getPtyStrings(language);
 
