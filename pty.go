@@ -25,6 +25,7 @@ type ptySession struct {
 	username    string
 	containerID string
 	isDemo      bool
+	client      *ssh.Client
 	session     *ssh.Session
 	stdin       io.WriteCloser
 	demoBuf     string
@@ -53,6 +54,41 @@ func (a *App) emitPTYExit(sessionID, reason string) {
 	})
 }
 
+const ptyStartTimeout = 15 * time.Second
+
+func buildDockerExecCommand(containerID string) string {
+	// Wrap in POSIX sh -c so non-POSIX login shells (fish, csh, tcsh) work reliably.
+	// Use fast `docker ps -q` instead of slower `docker info`, preserve common PATH entries,
+	// try direct docker -> passwordless sudo -> interactive sudo, and fall back bash -> ash -> sh.
+	shellPick := `if command -v bash >/dev/null 2>&1; then exec bash; elif command -v ash >/dev/null 2>&1; then exec ash; else exec sh; fi`
+	inner := fmt.Sprintf(
+		`PATH="$PATH:/usr/local/bin:/usr/sbin:/sbin:/snap/bin"; export PATH; `+
+			`if docker ps -q >/dev/null 2>&1; then `+
+			`exec docker exec -it -e TERM=xterm-256color %s sh -c "%s"; `+
+			`elif sudo -n docker ps -q >/dev/null 2>&1; then `+
+			`exec sudo -n docker exec -it -e TERM=xterm-256color %s sh -c "%s"; `+
+			`else `+
+			`exec sudo docker exec -it -e TERM=xterm-256color %s sh -c "%s"; `+
+			`fi`,
+		containerID, shellPick,
+		containerID, shellPick,
+		containerID, shellPick,
+	)
+	return fmt.Sprintf("sh -c '%s'", strings.ReplaceAll(inner, "'", `'\''`))
+}
+
+func (ps *ptySession) closeLocked() {
+	ps.closed = true
+	if ps.stdin != nil {
+		_ = ps.stdin.Close()
+	}
+	if ps.session != nil {
+		_ = ps.session.Close()
+	}
+	if ps.client != nil {
+		_ = ps.client.Close()
+	}
+}
 func (a *App) StartPTY(serverID, containerID string, cols, rows int) PTYStartResult {
 	cfg, ok := a.findServer(serverID)
 	if !ok {
@@ -112,72 +148,111 @@ func (a *App) StartPTY(serverID, containerID string, cols, rows int) PTYStartRes
 		return PTYStartResult{Success: true, SessionID: sid}
 	}
 
-	// Real SSH server PTY
-	client, err := a.getClient(cfg)
-	if err != nil {
-		return PTYStartResult{Success: false, Error: err.Error()}
+	// Real SSH server PTY: use a dedicated SSH client with a strict startup timeout
+	// so interactive shells & Docker exec never stall behind shared polling sessions
+	// or get dropped by transient metrics errors.
+	type ptyOpenOutcome struct {
+		client  *ssh.Client
+		session *ssh.Session
+		stdin   io.WriteCloser
+		stdout  io.Reader
+		stderr  io.Reader
+		err     error
 	}
 
-	session, err := client.NewSession()
-	if err != nil {
-		// Stale SSH connection: drop cached client and retry once
-		a.mu.Lock()
-		if old, exists := a.clients[cfg.ID]; exists && old == client {
-			_ = old.Close()
-			delete(a.clients, cfg.ID)
-		}
-		a.mu.Unlock()
-
-		client, err = a.getClient(cfg)
+	openCh := make(chan ptyOpenOutcome, 1)
+	go func() {
+		client, err := dialSSH(cfg)
 		if err != nil {
-			return PTYStartResult{Success: false, Error: err.Error()}
+			openCh <- ptyOpenOutcome{err: err}
+			return
 		}
-		session, err = client.NewSession()
+		session, err := client.NewSession()
 		if err != nil {
-			return PTYStartResult{Success: false, Error: err.Error()}
+			_ = client.Close()
+			openCh <- ptyOpenOutcome{err: err}
+			return
 		}
-	}
-
-	modes := ssh.TerminalModes{
-		ssh.ECHO:          1,
-		ssh.TTY_OP_ISPEED: 14400,
-		ssh.TTY_OP_OSPEED: 14400,
-	}
-	if err := session.RequestPty("xterm-256color", rows, cols, modes); err != nil {
-		_ = session.Close()
-		return PTYStartResult{Success: false, Error: fmt.Sprintf("request pty failed: %v", err)}
-	}
-
-	stdin, err := session.StdinPipe()
-	if err != nil {
-		_ = session.Close()
-		return PTYStartResult{Success: false, Error: err.Error()}
-	}
-	stdout, err := session.StdoutPipe()
-	if err != nil {
-		_ = session.Close()
-		return PTYStartResult{Success: false, Error: err.Error()}
-	}
-	stderr, err := session.StderrPipe()
-	if err != nil {
-		_ = session.Close()
-		return PTYStartResult{Success: false, Error: err.Error()}
-	}
-
-	if containerID != "" {
-		cmd := fmt.Sprintf(
-			"if docker info >/dev/null 2>&1; then D=docker; else D='sudo docker'; fi; $D exec -it %s sh -c 'if command -v bash >/dev/null 2>&1; then exec bash; else exec sh; fi'",
-			containerID,
-		)
-		if err := session.Start(cmd); err != nil {
+		modes := ssh.TerminalModes{
+			ssh.ECHO:          1,
+			ssh.TTY_OP_ISPEED: 14400,
+			ssh.TTY_OP_OSPEED: 14400,
+		}
+		if err := session.RequestPty("xterm-256color", rows, cols, modes); err != nil {
 			_ = session.Close()
-			return PTYStartResult{Success: false, Error: fmt.Sprintf("docker exec failed: %v", err)}
+			_ = client.Close()
+			openCh <- ptyOpenOutcome{err: fmt.Errorf("request pty failed: %w", err)}
+			return
 		}
-	} else {
-		if err := session.Shell(); err != nil {
+		stdin, err := session.StdinPipe()
+		if err != nil {
 			_ = session.Close()
-			return PTYStartResult{Success: false, Error: fmt.Sprintf("start shell failed: %v", err)}
+			_ = client.Close()
+			openCh <- ptyOpenOutcome{err: err}
+			return
 		}
+		stdout, err := session.StdoutPipe()
+		if err != nil {
+			_ = session.Close()
+			_ = client.Close()
+			openCh <- ptyOpenOutcome{err: err}
+			return
+		}
+		stderr, err := session.StderrPipe()
+		if err != nil {
+			_ = session.Close()
+			_ = client.Close()
+			openCh <- ptyOpenOutcome{err: err}
+			return
+		}
+
+		if containerID != "" {
+			cmd := buildDockerExecCommand(containerID)
+			if err := session.Start(cmd); err != nil {
+				_ = session.Close()
+				_ = client.Close()
+				openCh <- ptyOpenOutcome{err: fmt.Errorf("docker exec failed: %w", err)}
+				return
+			}
+		} else {
+			if err := session.Shell(); err != nil {
+				_ = session.Close()
+				_ = client.Close()
+				openCh <- ptyOpenOutcome{err: fmt.Errorf("start shell failed: %w", err)}
+				return
+			}
+		}
+
+		openCh <- ptyOpenOutcome{
+			client:  client,
+			session: session,
+			stdin:   stdin,
+			stdout:  stdout,
+			stderr:  stderr,
+		}
+	}()
+
+	var opened ptyOpenOutcome
+	select {
+	case opened = <-openCh:
+		if opened.err != nil {
+			return PTYStartResult{Success: false, Error: opened.err.Error()}
+		}
+	case <-time.After(ptyStartTimeout):
+		// Clean up late connection in background if dial/handshake finishes after timeout
+		go func() {
+			late := <-openCh
+			if late.stdin != nil {
+				_ = late.stdin.Close()
+			}
+			if late.session != nil {
+				_ = late.session.Close()
+			}
+			if late.client != nil {
+				_ = late.client.Close()
+			}
+		}()
+		return PTYStartResult{Success: false, Error: "PTY connection timed out (15s) — check SSH connectivity and Docker daemon status"}
 	}
 
 	ps := &ptySession{
@@ -186,15 +261,18 @@ func (a *App) StartPTY(serverID, containerID string, cols, rows int) PTYStartRes
 		serverName:  cfg.Name,
 		username:    cfg.Username,
 		containerID: containerID,
-		session:     session,
-		stdin:       stdin,
+		client:      opened.client,
+		session:     opened.session,
+		stdin:       opened.stdin,
 	}
 
 	a.ptyMu.Lock()
 	a.ptySessions[sid] = ps
 	a.ptyMu.Unlock()
 
+	var pipeWG sync.WaitGroup
 	streamPipe := func(r io.Reader) {
+		defer pipeWG.Done()
 		buf := make([]byte, 4096)
 		for {
 			n, rerr := r.Read(buf)
@@ -209,18 +287,22 @@ func (a *App) StartPTY(serverID, containerID string, cols, rows int) PTYStartRes
 		}
 	}
 
-	go streamPipe(stdout)
-	go streamPipe(stderr)
+	pipeWG.Add(2)
+	go streamPipe(opened.stdout)
+	go streamPipe(opened.stderr)
 
 	go func() {
-		waitErr := session.Wait()
+		waitErr := opened.session.Wait()
+		// Wait for stdout/stderr to finish draining before emitting exit so error messages are never lost
+		pipeWG.Wait()
+
 		a.ptyMu.Lock()
 		delete(a.ptySessions, sid)
 		a.ptyMu.Unlock()
 
 		ps.mu.Lock()
 		wasClosed := ps.closed
-		ps.closed = true
+		ps.closeLocked()
 		ps.mu.Unlock()
 
 		if !wasClosed {
