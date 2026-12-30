@@ -102,6 +102,10 @@ export function GetDockerImages(arg1) {
   return window['go']['main']['App']['GetDockerImages'](arg1);
 }
 
+export function GetDockerStats(arg1) {
+  return window['go']['main']['App']['GetDockerStats'](arg1);
+}
+
 export function GetDockerLogs(arg1, arg2) {
   return window['go']['main']['App']['GetDockerLogs'](arg1, arg2);
 }

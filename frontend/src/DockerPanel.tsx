@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import {
   GetDockerImages,
+  GetDockerStats,
   InstallDockerEngine,
   PruneDockerImages,
   PullDockerImage,
@@ -100,6 +101,45 @@ const DockerPanel: React.FC<DockerPanelProps> = ({
   const [subTab, setSubTab] = useState<'containers' | 'appstore' | 'stacks' | 'images'>('containers');
   const [installingDocker, setInstallingDocker] = useState(false);
   const [stacksRefreshToken, setStacksRefreshToken] = useState(0);
+  useEffect(() => {
+    if (!dockerAvailable || subTab !== 'containers' || !serverId) return;
+    let cancelled = false;
+    let inFlight = false;
+
+    const pullStats = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const res = await GetDockerStats(serverId);
+        if (cancelled || !res || !res.success || !Array.isArray(res.stats)) return;
+        const next: Record<string, { cpuPercent: number; memUsage: string; memPercent: number }> = {};
+        for (const s of res.stats) {
+          const entry = {
+            cpuPercent: Number(s.cpuPercent) || 0,
+            memUsage: String(s.memUsage || ''),
+            memPercent: Number(s.memPercent) || 0,
+          };
+          if (s.id) next[s.id] = entry;
+          if (s.name) next[s.name] = entry;
+        }
+        setContainerStatsMap(next);
+        if (res.timestamp) setStatsTimestamp(String(res.timestamp));
+      } catch {
+        // ignore transient stats error
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    pullStats();
+    const timer = window.setInterval(pullStats, 5000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [dockerAvailable, subTab, serverId, containers.length]);
+  const [containerStatsMap, setContainerStatsMap] = useState<Record<string, { cpuPercent: number; memUsage: string; memPercent: number }>>({});
+  const [statsTimestamp, setStatsTimestamp] = useState<string>('');
 
   // Container filtering & grouping
   const [containerSearch, setContainerSearch] = useState('');
@@ -368,6 +408,34 @@ const DockerPanel: React.FC<DockerPanelProps> = ({
             <span>{c.status}</span>
             {c.ports && <span className="font-mono text-indigo-300">{c.ports}</span>}
           </div>
+          {isRunning && (() => {
+            const stat = containerStatsMap[c.id] || containerStatsMap[c.id.slice(0, 12)] || containerStatsMap[c.name];
+            if (!stat) return null;
+            const cpuW = Math.max(0, Math.min(100, stat.cpuPercent));
+            const memW = Math.max(0, Math.min(100, stat.memPercent));
+            return (
+              <div className="mt-2 flex flex-wrap items-center gap-3 ps-4 text-[11px]">
+                <div className="flex items-center gap-1.5 text-cyan-200">
+                  <span className="text-slate-400">CPU</span>
+                  <span className="font-mono font-semibold">{stat.cpuPercent.toFixed(1)}%</span>
+                  <div className="h-1.5 w-14 overflow-hidden rounded-full bg-white/10">
+                    <div className="h-full rounded-full bg-cyan-400" style={{ width: cpuW + '%' }} />
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 text-emerald-200">
+                  <span className="text-slate-400">RAM</span>
+                  <span className="font-mono font-semibold">{stat.memPercent.toFixed(1)}%</span>
+                  {stat.memUsage && <span className="font-mono text-[10px] text-slate-400">({stat.memUsage})</span>}
+                  <div className="h-1.5 w-14 overflow-hidden rounded-full bg-white/10">
+                    <div className="h-full rounded-full bg-emerald-400" style={{ width: memW + '%' }} />
+                  </div>
+                </div>
+                {statsTimestamp && (
+                  <span className="font-mono text-[10px] text-slate-500">{statsTimestamp}</span>
+                )}
+              </div>
+            );
+          })()}
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
