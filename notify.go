@@ -98,7 +98,7 @@ func (a *App) initAlertsAndTray() {
 	a.mu.Lock()
 	if !a.settings.AlertPrefsInit {
 		a.settings.DesktopAlerts = true
-		a.settings.MinimizeToTray = true
+		a.settings.MinimizeToTray = platformSupportsTray
 		a.settings.AlertPrefsInit = true
 	}
 	for i := range a.servers {
@@ -106,8 +106,14 @@ func (a *App) initAlertsAndTray() {
 	}
 	a.mu.Unlock()
 
-	a.startTray()
-	go a.trayMonitorLoop()
+	if platformSupportsTray {
+		a.startTray()
+		go a.trayMonitorLoop()
+	}
+}
+
+func shouldHideOnClose(forceQuit, minimizeToTray, traySupported bool) bool {
+	return !forceQuit && minimizeToTray && traySupported
 }
 
 func (a *App) beforeClose(ctx context.Context) (prevent bool) {
@@ -116,7 +122,7 @@ func (a *App) beforeClose(ctx context.Context) (prevent bool) {
 	minTray := a.settings.MinimizeToTray
 	a.mu.Unlock()
 
-	if !quit && minTray {
+	if shouldHideOnClose(quit, minTray, platformSupportsTray) {
 		a.setWindowHidden(true)
 		go trimProcessMemory()
 		wailsruntime.WindowHide(ctx)

@@ -2,12 +2,14 @@
 
 package main
 
+const platformSupportsTray = false
+
 func (a *App) startTray() {}
 
 func (a *App) stopTray() {
-a.trayStopOnce.Do(func() {
-close(a.trayStopCh)
-})
+	a.trayStopOnce.Do(func() {
+		close(a.trayStopCh)
+	})
 }
 
 func (a *App) updateTrayText(summary string) {}

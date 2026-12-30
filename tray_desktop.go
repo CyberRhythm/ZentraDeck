@@ -8,6 +8,8 @@ import (
 	"fyne.io/systray"
 )
 
+const platformSupportsTray = true
+
 func (a *App) startTray() {
 	go func() {
 		runtime.LockOSThread()
