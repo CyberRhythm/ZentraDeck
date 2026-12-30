@@ -148,6 +148,8 @@ export function SFTPRestoreBackup(arg1:string,arg2:string,arg3:string):Promise<m
 
 export function SFTPUploadFile(arg1:string,arg2:string):Promise<main.ActionResult>;
 
+export function SFTPUploadFolder(arg1:string,arg2:string):Promise<main.ActionResult>;
+
 export function SFTPWriteFile(arg1:string,arg2:string,arg3:string):Promise<main.ActionResult>;
 
 export function SaveCronJob(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string):Promise<main.ActionResult>;

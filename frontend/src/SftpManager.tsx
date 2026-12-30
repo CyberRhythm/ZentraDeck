@@ -30,6 +30,7 @@ import {
   ShieldCheck,
   Trash2,
   Undo2,
+  FolderUp,
   Upload,
   WrapText,
   X,
@@ -43,6 +44,7 @@ import {
   SFTPReadFile,
   SFTPRename,
   SFTPUploadFile,
+  SFTPUploadFolder,
   SFTPDeleteBackup,
   SFTPListBackups,
   SFTPRestoreBackup,
@@ -621,6 +623,23 @@ export default function SftpManager({ serverId, serverName, language, autoBackup
     }
   };
 
+  const handleUploadFolder = async () => {
+    setBusy(true);
+    try {
+      const res = await SFTPUploadFolder(serverId, currentPath);
+      if (res.success) {
+        onToast('success', res.message);
+        loadDir(currentPath);
+      } else if (res.message !== 'cancelled') {
+        onToast('error', res.message);
+      }
+    } catch (err: any) {
+      onToast('error', String(err?.message || err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleDownload = async (remotePath: string) => {
     setBusy(true);
     try {
@@ -723,6 +742,16 @@ export default function SftpManager({ serverId, serverName, language, autoBackup
           >
             <Upload className="h-3.5 w-3.5" />
             {ts.upload}
+          </button>
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={handleUploadFolder}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-50"
+          >
+            <FolderUp className="h-3.5 w-3.5" />
+            {ts.uploadFolder}
           </button>
 
           <button
