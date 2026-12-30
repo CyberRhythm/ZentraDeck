@@ -213,6 +213,7 @@ type App struct {
 	alertStates  map[string]*serverAlertState
 	demoRules    map[string]AlertRules
 	trayMu       sync.Mutex
+	settingsMu   sync.Mutex
 	trayStopCh   chan struct{}
 	trayStopOnce sync.Once
 	trayUpdateFn func(string)
@@ -244,7 +245,7 @@ func defaultSettings() AppSettings {
 		SftpBackupDir:      "",
 		ReportExportDir:    "",
 		ReportExportFormat: "md",
-		UiTheme:            "carbon",
+		UiTheme:            "bento",
 		OnboardingDone:     false,
 		TerminalTheme:      "zentra-dark",
 		TerminalFont:       "auto",
@@ -254,10 +255,13 @@ func defaultSettings() AppSettings {
 }
 
 func normalizeAppearanceSettings(s *AppSettings) {
-	switch s.UiTheme {
-	case "carbon", "monolith", "tactical", "midnight", "studio", "classic":
+	switch strings.ToLower(strings.TrimSpace(s.UiTheme)) {
+	case "bento", "cockpit", "atelier", "original":
+		s.UiTheme = strings.ToLower(strings.TrimSpace(s.UiTheme))
+	case "classic":
+		s.UiTheme = "original"
 	default:
-		s.UiTheme = "carbon"
+		s.UiTheme = "bento"
 	}
 	s.TerminalTheme = strings.TrimSpace(s.TerminalTheme)
 	if s.TerminalTheme == "" {
@@ -323,11 +327,66 @@ func (a *App) SelectKeyFile() (string, error) {
 	})
 }
 
-func (a *App) loadSettings() error {
-	dir, err := getVaultDir()
+func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
+	dir := filepath.Dir(path)
+	tmpFile, err := os.CreateTemp(dir, ".zentradeck-*.tmp")
 	if err != nil {
 		return err
 	}
+	tmpPath := tmpFile.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmpPath)
+		}
+	}()
+
+	_ = tmpFile.Chmod(perm)
+	if _, err := tmpFile.Write(data); err != nil {
+		_ = tmpFile.Close()
+		return err
+	}
+	if err := tmpFile.Sync(); err != nil {
+		_ = tmpFile.Close()
+		return err
+	}
+	if err := tmpFile.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmpPath, path); err != nil {
+		return err
+	}
+	cleanup = false
+
+	if d, err := os.Open(dir); err == nil {
+		_ = d.Sync()
+		_ = d.Close()
+	}
+	return nil
+}
+
+func normalizeAppSettings(s *AppSettings) {
+	if !supportedLanguages[s.Language] {
+		s.Language = "en"
+	}
+	if s.ViewMode != "simple" && s.ViewMode != "pro" {
+		s.ViewMode = "simple"
+	}
+	if s.PollIntervalSec < 1 || s.PollIntervalSec > 60 {
+		s.PollIntervalSec = 2
+	}
+	if s.SftpMaxBackups < 1 || s.SftpMaxBackups > 1000 {
+		s.SftpMaxBackups = 5
+	}
+	s.SftpBackupDir = strings.TrimSpace(s.SftpBackupDir)
+	s.ReportExportDir = strings.TrimSpace(s.ReportExportDir)
+	if s.ReportExportFormat != "md" && s.ReportExportFormat != "txt" {
+		s.ReportExportFormat = "md"
+	}
+	normalizeAppearanceSettings(s)
+}
+
+func (a *App) loadSettingsFromDir(dir string) error {
 	data, err := os.ReadFile(filepath.Join(dir, "settings.json"))
 	if err != nil {
 		return err
@@ -336,29 +395,20 @@ func (a *App) loadSettings() error {
 	if err := json.Unmarshal(data, &s); err != nil {
 		return err
 	}
-	if !supportedLanguages[s.Language] {
-		s.Language = "en"
-	}
-	if s.ViewMode != "simple" && s.ViewMode != "pro" {
-		s.ViewMode = "simple"
-	}
-	if s.PollIntervalSec < 1 || s.PollIntervalSec > 60 {
-		s.PollIntervalSec = 2
-	}
-	if s.SftpMaxBackups < 1 || s.SftpMaxBackups > 1000 {
-		s.SftpMaxBackups = 5
-	}
-	s.SftpBackupDir = strings.TrimSpace(s.SftpBackupDir)
-	s.ReportExportDir = strings.TrimSpace(s.ReportExportDir)
-	if s.ReportExportFormat != "md" && s.ReportExportFormat != "txt" {
-		s.ReportExportFormat = "md"
-	}
-	normalizeAppearanceSettings(&s)
+	normalizeAppSettings(&s)
 	a.mu.Lock()
 	s.AlertPrefsInit = true
 	a.settings = s
 	a.mu.Unlock()
 	return nil
+}
+
+func (a *App) loadSettings() error {
+	dir, err := getVaultDir()
+	if err != nil {
+		return err
+	}
+	return a.loadSettingsFromDir(dir)
 }
 
 func (a *App) GetSettings() AppSettings {
@@ -367,42 +417,32 @@ func (a *App) GetSettings() AppSettings {
 	return a.settings
 }
 
-func (a *App) SaveSettings(s AppSettings) (AppSettings, error) {
-	if !supportedLanguages[s.Language] {
-		s.Language = "en"
-	}
-	if s.ViewMode != "simple" && s.ViewMode != "pro" {
-		s.ViewMode = "simple"
-	}
-	if s.PollIntervalSec < 1 || s.PollIntervalSec > 60 {
-		s.PollIntervalSec = 2
-	}
-	if s.SftpMaxBackups < 1 || s.SftpMaxBackups > 1000 {
-		s.SftpMaxBackups = 5
-	}
-	s.SftpBackupDir = strings.TrimSpace(s.SftpBackupDir)
-	s.ReportExportDir = strings.TrimSpace(s.ReportExportDir)
-	if s.ReportExportFormat != "md" && s.ReportExportFormat != "txt" {
-		s.ReportExportFormat = "md"
-	}
-	normalizeAppearanceSettings(&s)
+func (a *App) saveSettingsToDir(dir string, s AppSettings) (AppSettings, error) {
+	a.settingsMu.Lock()
+	defer a.settingsMu.Unlock()
+
+	normalizeAppSettings(&s)
 	a.mu.Lock()
 	s.AlertPrefsInit = true
 	a.settings = s
 	a.mu.Unlock()
 
-	dir, err := getVaultDir()
-	if err != nil {
-		return s, err
-	}
 	data, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
 		return s, err
 	}
-	if err := os.WriteFile(filepath.Join(dir, "settings.json"), data, 0600); err != nil {
+	if err := writeFileAtomic(filepath.Join(dir, "settings.json"), data, 0600); err != nil {
 		return s, err
 	}
 	return s, nil
+}
+
+func (a *App) SaveSettings(s AppSettings) (AppSettings, error) {
+	dir, err := getVaultDir()
+	if err != nil {
+		return s, err
+	}
+	return a.saveSettingsToDir(dir, s)
 }
 
 func (a *App) initDemoStates() {

@@ -334,6 +334,8 @@ export default function App() {
       terminalCursor: 'bar',
     })
   );
+  const settingsRef = useRef<main.AppSettings>(settings);
+  const settingsSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   const [servers, setServers] = useState<main.ServerConfig[]>([]);
   const [demoServers, setDemoServers] = useState<main.ServerConfig[]>([]);
@@ -480,7 +482,7 @@ export default function App() {
           GetServers(),
           GetDemoServers(),
         ]);
-        if (loadedSettings) setSettings(loadedSettings);
+        if (loadedSettings) { settingsRef.current = loadedSettings; setSettings(loadedSettings); }
         setSettingsLoaded(true);
         const list = savedServers || [];
         const demoList = demos || [];
@@ -500,16 +502,25 @@ export default function App() {
   }, []);
 
   const updateSettings = useCallback(
-    async (patch: Partial<main.AppSettings>) => {
-      const next = main.AppSettings.createFrom({ ...settings, ...patch });
+    (patch: Partial<main.AppSettings>) => {
+      const next = main.AppSettings.createFrom({ ...settingsRef.current, ...patch });
+      settingsRef.current = next;
       setSettings(next);
-      try {
-        await SaveSettings(next);
-      } catch (err) {
-        console.error(err);
-      }
+      const queued = settingsSaveQueueRef.current.then(async () => {
+        try {
+          const saved = await SaveSettings(next);
+          if (saved && settingsRef.current === next) {
+            settingsRef.current = saved;
+            setSettings(saved);
+          }
+        } catch (err) {
+          console.error(err);
+        }
+      });
+      settingsSaveQueueRef.current = queued;
+      return queued;
     },
-    [settings]
+    []
   );
 
   // Live streaming terminal events
