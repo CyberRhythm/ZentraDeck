@@ -236,7 +236,7 @@ func defaultSettings() AppSettings {
 		PrivacyMode:        false,
 		PollIntervalSec:    2,
 		DesktopAlerts:      true,
-		MinimizeToTray:     true,
+		MinimizeToTray:     platformSupportsTray,
 		AlertPrefsInit:     true,
 		SftpAutoBackup:     false,
 		SftpMaxBackups:     5,

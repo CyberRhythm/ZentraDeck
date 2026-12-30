@@ -98,6 +98,8 @@ interface SettingsModalProps {
 const POLL_OPTIONS = [1, 2, 3, 5, 10, 30];
 const MAX_BACKUP_OPTIONS = [3, 5, 10, 20];
 
+const isMacOSPlatform = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent);
+
 export default function SettingsModal({
   open,
   initialTab,
@@ -842,6 +844,7 @@ export default function SettingsModal({
                   />
                 </label>
 
+                {!isMacOSPlatform && (
                 <label className="flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3.5">
                   <div>
                     <div className="font-semibold text-white">{ts.minimizeToTrayLabel}</div>
@@ -856,6 +859,7 @@ export default function SettingsModal({
                     className="mt-0.5 h-4 w-4 shrink-0 accent-cyan-400"
                   />
                 </label>
+                )}
 
                 <div className="flex flex-wrap gap-2">
                   <button
