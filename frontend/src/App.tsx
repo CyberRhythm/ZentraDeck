@@ -905,7 +905,7 @@ export default function App() {
     if (!isPro) {
       updateSettings({ viewMode: 'pro' });
     }
-    setPtyTargets((prev) => ({ ...prev, [selectedServer.id]: target }));
+    setPtyTargets((prev) => ({ ...prev, [selectedServer.id]: { ...target, nonce: Date.now() } }));
     setMountedPtyIds((prev) => (prev.includes(selectedServer.id) ? prev : [...prev, selectedServer.id]));
     setTermMode('pty');
     setActiveTab('terminal');

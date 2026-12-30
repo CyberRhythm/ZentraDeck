@@ -25,6 +25,7 @@ import { getTerminalThemePreset, resolveTerminalFontFamily, type TerminalCursorS
 export interface PtyContainerTarget {
   id: string;
   name: string;
+  nonce?: number;
 }
 
 interface PtyTerminalProps {
@@ -125,6 +126,8 @@ export default function PtyTerminal({
   const termRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
   const sessionIdRef = useRef<string | null>(null);
+  const pendingDataRef = useRef<Map<string, string[]>>(new Map());
+  const pendingExitRef = useRef<Map<string, string>>(new Map());
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [status, setStatus] = useState<'connecting' | 'connected' | 'disconnected'>('connecting');
@@ -359,19 +362,40 @@ export default function PtyTerminal({
     ro.observe(host);
 
     const offData = EventsOn('pty:data', (payload: any) => {
-      if (!payload || payload.sessionId !== sessionIdRef.current || !payload.data) return;
+      if (!payload || !payload.sessionId || !payload.data) return;
+      const sid = String(payload.sessionId);
+      const encoded = String(payload.data);
+      if (sid !== sessionIdRef.current) {
+        // Buffer early chunks emitted before StartPTY resolves in JS
+        const map = pendingDataRef.current;
+        if (map.size > 8) map.clear();
+        const queue = map.get(sid) || [];
+        if (queue.length < 64) {
+          queue.push(encoded);
+          map.set(sid, queue);
+        }
+        return;
+      }
       try {
-        term.write(b64ToBytes(String(payload.data)));
+        term.write(b64ToBytes(encoded));
       } catch {
         // ignore decode error
       }
     });
 
     const offExit = EventsOn('pty:exit', (payload: any) => {
-      if (!payload || payload.sessionId !== sessionIdRef.current) return;
+      if (!payload || !payload.sessionId) return;
+      const sid = String(payload.sessionId);
+      const reason = String(payload.reason || 'Disconnected');
+      if (sid !== sessionIdRef.current) {
+        const emap = pendingExitRef.current;
+        if (emap.size > 8) emap.clear();
+        emap.set(sid, reason);
+        return;
+      }
       sessionIdRef.current = null;
       setStatus('disconnected');
-      term.writeln(`\r\n\x1b[90m[${payload.reason || 'Disconnected'}]\x1b[0m`);
+      term.writeln(`\r\n\x1b[90m[${reason}]\x1b[0m`);
     });
 
     return () => {
@@ -408,17 +432,51 @@ export default function PtyTerminal({
     const rows = term.rows || 24;
     const targetId = containerTarget?.id || '';
 
+    let timedOut = false;
+    const timeoutId = window.setTimeout(() => {
+      if (cancelled) return;
+      timedOut = true;
+      setStatus('disconnected');
+      const msg = 'Connection timed out while starting PTY session';
+      setErrorMsg(msg);
+      term.writeln(`\x1b[31mError: ${msg}\x1b[0m`);
+    }, 20000);
+
     StartPTY(serverId, targetId, cols, rows)
       .then((res) => {
-        if (cancelled) {
+        window.clearTimeout(timeoutId);
+        if (cancelled || timedOut) {
           if (res?.sessionId) ClosePTY(res.sessionId).catch(() => {});
           return;
         }
         if (res && res.success && res.sessionId) {
-          sessionIdRef.current = res.sessionId;
-          setStatus('connected');
-          term.focus();
-          runFit();
+          const sid = res.sessionId;
+          sessionIdRef.current = sid;
+
+          // Replay any early output that arrived before StartPTY resolved
+          const earlyChunks = pendingDataRef.current.get(sid);
+          pendingDataRef.current.delete(sid);
+          if (earlyChunks) {
+            for (const encoded of earlyChunks) {
+              try {
+                term.write(b64ToBytes(encoded));
+              } catch {
+                // ignore decode error
+              }
+            }
+          }
+
+          const earlyExit = pendingExitRef.current.get(sid);
+          pendingExitRef.current.delete(sid);
+          if (earlyExit !== undefined) {
+            sessionIdRef.current = null;
+            setStatus('disconnected');
+            term.writeln(`\r\n\x1b[90m[${earlyExit}]\x1b[0m`);
+          } else {
+            setStatus('connected');
+            term.focus();
+            runFit();
+          }
         } else {
           setStatus('disconnected');
           const err = res?.error || 'Failed to start PTY session';
@@ -427,7 +485,8 @@ export default function PtyTerminal({
         }
       })
       .catch((err) => {
-        if (cancelled) return;
+        window.clearTimeout(timeoutId);
+        if (cancelled || timedOut) return;
         setStatus('disconnected');
         const msg = String(err);
         setErrorMsg(msg);
@@ -436,8 +495,9 @@ export default function PtyTerminal({
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timeoutId);
     };
-  }, [serverId, containerTarget?.id, connectNonce, closeActive, runFit]);
+  }, [serverId, containerTarget?.id, containerTarget?.nonce, connectNonce, closeActive, runFit]);
 
   const sendRaw = (raw: string) => {
     if (sessionIdRef.current) {
