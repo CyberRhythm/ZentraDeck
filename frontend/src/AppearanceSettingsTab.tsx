@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Check, Layout, RotateCcw, Terminal as TerminalIcon, Type } from 'lucide-react';
 import { main } from '../wailsjs/go/models';
 import { getV05Strings } from './v05I18n';
@@ -9,6 +9,11 @@ import {
   getTerminalThemePreset,
   resolveTerminalFontFamily,
   type TerminalCursorStyle,
+  extractCustomFontName,
+  isCustomTerminalFont,
+  makeCustomTerminalFontId,
+  sanitizeCustomFontDraft,
+  sanitizeCustomFontName,
 } from './terminalThemes';
 
 interface AppearanceSettingsTabProps {
@@ -110,6 +115,13 @@ export default function AppearanceSettingsTab({
     () => resolveTerminalFontFamily(settings.terminalFont, '"JetBrains Mono", Consolas, monospace'),
     [settings.terminalFont]
   );
+  const [customFontDraft, setCustomFontDraft] = useState(() =>
+    extractCustomFontName(settings.terminalFont)
+  );
+  useEffect(() => {
+    const incoming = extractCustomFontName(settings.terminalFont);
+    setCustomFontDraft((prev) => (prev.trim() === incoming ? prev : incoming));
+  }, [settings.terminalFont]);
 
   const tt = activeTerm.theme;
 
@@ -267,8 +279,16 @@ export default function AppearanceSettingsTab({
             {v5.terminalFontLabel}
           </label>
           <select
-            value={settings.terminalFont || 'auto'}
-            onChange={(e) => onUpdateSettings({ terminalFont: e.target.value })}
+            value={isCustomTerminalFont(settings.terminalFont) ? 'custom' : (settings.terminalFont || 'auto')}
+            onChange={(e) => {
+              const val = e.target.value;
+              if (val === 'custom') {
+                const nextId = makeCustomTerminalFontId(customFontDraft || extractCustomFontName(settings.terminalFont));
+                onUpdateSettings({ terminalFont: nextId });
+              } else {
+                onUpdateSettings({ terminalFont: val });
+              }
+            }}
             className="w-full rounded-lg border border-white/15 bg-slate-950/70 px-2.5 py-1.5 text-xs text-white outline-none focus:border-cyan-400"
           >
             {TERMINAL_FONTS.map((f) => (
@@ -277,6 +297,27 @@ export default function AppearanceSettingsTab({
               </option>
             ))}
           </select>
+          {isCustomTerminalFont(settings.terminalFont) && (
+            <div className="space-y-1 pt-1">
+              <input
+                type="text"
+                maxLength={64}
+                value={customFontDraft}
+                onChange={(e) => {
+                  const draft = sanitizeCustomFontDraft(e.target.value);
+                  setCustomFontDraft(draft);
+                  onUpdateSettings({ terminalFont: makeCustomTerminalFontId(draft) });
+                }}
+                onBlur={() => setCustomFontDraft(sanitizeCustomFontName(customFontDraft))}
+                placeholder="e.g. MesloLGS NF"
+                aria-label="Custom system terminal font name"
+                className="w-full rounded-lg border border-cyan-400/30 bg-slate-950/80 px-2.5 py-1.5 font-mono text-[11px] text-cyan-100 placeholder-slate-500 outline-none focus:border-cyan-400"
+              />
+              <p className="text-[10px] leading-relaxed text-slate-500">
+                Local system font (e.g. MesloLGS NF, JetBrainsMono Nerd Font). Symbols Nerd Font Mono fallback is bundled offline.
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="space-y-1.5">

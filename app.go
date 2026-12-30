@@ -254,6 +254,32 @@ func defaultSettings() AppSettings {
 	}
 }
 
+var (
+	validTerminalFontPreset = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,40}$`)
+	validCustomTerminalFont = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9 _.-]{0,63}$`)
+)
+
+func normalizeTerminalFont(raw string) string {
+	f := strings.TrimSpace(raw)
+	if f == "" {
+		return "auto"
+	}
+	if strings.HasPrefix(f, "custom:") {
+		name := strings.TrimSpace(strings.TrimPrefix(f, "custom:"))
+		if name == "" {
+			return "custom:"
+		}
+		if validCustomTerminalFont.MatchString(name) {
+			return "custom:" + name
+		}
+		return "auto"
+	}
+	if validTerminalFontPreset.MatchString(f) {
+		return f
+	}
+	return "auto"
+}
+
 func normalizeAppearanceSettings(s *AppSettings) {
 	switch strings.ToLower(strings.TrimSpace(s.UiTheme)) {
 	case "bento", "cockpit", "atelier", "original":
@@ -267,10 +293,7 @@ func normalizeAppearanceSettings(s *AppSettings) {
 	if s.TerminalTheme == "" {
 		s.TerminalTheme = "zentra-dark"
 	}
-	s.TerminalFont = strings.TrimSpace(s.TerminalFont)
-	if s.TerminalFont == "" {
-		s.TerminalFont = "auto"
-	}
+	s.TerminalFont = normalizeTerminalFont(s.TerminalFont)
 	if s.TerminalFontSize < 10 || s.TerminalFontSize > 24 {
 		s.TerminalFontSize = 13
 	}
