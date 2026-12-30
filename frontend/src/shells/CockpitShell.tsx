@@ -15,7 +15,7 @@ import {
   Terminal,
   Trash2,
 } from 'lucide-react';
-import zentraLogo from '../assets/images/zentradeck-logo.png';
+import SeasonalLogo from '../SeasonalLogo';
 import type { AppShellProps } from './types';
 import { Fragment } from 'react';
 import { getV05Strings } from '../v05I18n';
@@ -72,6 +72,9 @@ export default function CockpitShell({
   onOpenSettings,
   onOpenSupport,
   labels,
+  seasonalVariant = 'normal',
+  overviewCustomizer,
+  onReorderServers,
   children,
 }: AppShellProps) {
   const v5 = getV05Strings(settings.language);
@@ -90,7 +93,7 @@ export default function CockpitShell({
   return (
     <div
       dir={isRtl ? 'rtl' : 'ltr'}
-      className="flex h-screen w-screen flex-col overflow-hidden bg-[#0a0b0d] text-zinc-100 select-none"
+      className="flex h-full w-full flex-col overflow-hidden bg-[#0a0b0d] text-zinc-100 select-none"
     >
       {/* Top IDE-Style Server Tab Strip */}
       <header className="relative z-40 flex h-11 shrink-0 items-stretch border-b border-[#232730] bg-[#101216]">
@@ -103,7 +106,7 @@ export default function CockpitShell({
           }`}
           title={`ZentraDeck ${appVersion} · ${labels.fleet}`}
         >
-          <img src={zentraLogo} alt="ZentraDeck" className="h-6 w-6 object-contain" />
+          <SeasonalLogo variant={seasonalVariant} size={22} />
         </button>
 
         {/* Horizontal Server Tabs */}
@@ -147,6 +150,10 @@ export default function CockpitShell({
             return (
               <div
                 key={srv.id}
+                draggable={!srv.isDemo}
+                onDragStart={(e) => { e.dataTransfer.setData('text/plain', srv.id); }}
+                onDragOver={(e) => { if (!srv.isDemo) e.preventDefault(); }}
+                onDrop={(e) => { e.preventDefault(); const fromId = e.dataTransfer.getData('text/plain'); if (fromId && fromId !== srv.id) onReorderServers?.(fromId, srv.id); }}
                 onClick={() => onSelectServer(srv.id)}
                 className={`group flex shrink-0 cursor-pointer items-center gap-2 border-e border-[#232730] px-3.5 font-mono text-[11px] transition ${
                   isSelected
@@ -313,220 +320,9 @@ export default function CockpitShell({
         {/* Main Scroll Workspace */}
         <main className="relative flex-1 overflow-y-auto bg-[#0a0b0d] p-4 select-text">
           {showCustomOverview && selectedServer && currentMetrics && (
-            <div className="space-y-3">
-              {/* Top Host Command Strip */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border border-[#232730] bg-[#111318] px-4 py-3">
-                <div className="flex flex-wrap items-center gap-4 font-mono">
-                  <div className="flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 bg-emerald-400" />
-                    <span className="text-sm font-bold text-white">{selectedServer.name}</span>
-                  </div>
-                  <span className="text-xs text-zinc-400">
-                    {settings.privacyMode
-                      ? 'user@***.***.***.***'
-                      : `${selectedServer.username}@${selectedServer.host}:${selectedServer.port}`}
-                  </span>
-                  <span className="border border-[#232730] bg-[#0a0b0d] px-2 py-0.5 text-[11px] text-amber-400">
-                    RTT {currentMetrics.latencyMs}ms
-                  </span>
-                    {(() => {
-                      const pqT = getPQStrings(settings.language);
-                      const isPQ = !!(currentMetrics as any).isPostQuantum;
-                      const kex = (currentMetrics as any).sshKeyExchange || (isPQ ? 'mlkem768x25519-sha256' : 'curve25519-sha256');
-                      const sVer = (currentMetrics as any).sshServerVersion || '';
-                      return (
-                        <span
-                          title={isPQ ? pqT.sshPqTooltipActive(kex, sVer) : pqT.sshPqTooltipClassic(kex, sVer)}
-                          className={isPQ ? 'inline-flex items-center gap-1 border border-violet-400/40 bg-violet-950/50 px-2 py-0.5 text-[11px] text-violet-200' : 'inline-flex items-center gap-1 border border-amber-400/30 bg-amber-950/40 px-2 py-0.5 text-[11px] text-amber-300'}
-                        >
-                          <QuantumIcon className="h-3 w-3" active={isPQ} />
-                          {isPQ ? pqT.badgePqActive : pqT.badgeClassic}
-                        </span>
-                      );
-                    })()}
-                  <span className="border border-[#232730] bg-[#0a0b0d] px-2 py-0.5 text-[11px] text-zinc-300">
-                    UP {currentMetrics.uptime || '—'}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  {isPro && (
-                    <button
-                      type="button"
-                      onClick={() => onSelectTab('terminal')}
-                      className="flex cursor-pointer items-center gap-1.5 border border-amber-500 bg-amber-500 px-3 py-1.5 font-mono text-[11px] font-bold text-zinc-950 transition hover:bg-amber-400"
-                    >
-                      <Terminal className="h-3.5 w-3.5" />
-                      <span>PTY SHELL</span>
-                    </button>
-                  )}
-                  {isPro && (
-                    <button
-                      type="button"
-                      onClick={() => onSelectTab('files')}
-                      className="flex cursor-pointer items-center gap-1.5 border border-[#2e3440] bg-[#161920] px-3 py-1.5 font-mono text-[11px] font-bold text-zinc-200 transition hover:border-amber-500/60"
-                    >
-                      <FolderOpen className="h-3.5 w-3.5" />
-                      <span>SFTP</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => onSelectTab('processes')}
-                    className="flex cursor-pointer items-center gap-1.5 border border-[#2e3440] bg-[#161920] px-3 py-1.5 font-mono text-[11px] font-bold text-zinc-200 transition hover:border-amber-500/60"
-                  >
-                    <Activity className="h-3.5 w-3.5" />
-                    <span>PROC</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Dense 4-Cell Telemetry Matrix (Hairline Grid) */}
-              <div className="grid grid-cols-1 gap-px border border-[#232730] bg-[#232730] sm:grid-cols-2 lg:grid-cols-4">
-                <div className="space-y-2 bg-[#111318] p-4 font-mono">
-                  <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-zinc-400">
-                    <span>CPU UTILIZATION</span>
-                    <span>{currentMetrics.cpuCores || 1} CORES</span>
-                  </div>
-                  <div className="text-2xl font-bold text-amber-400">
-                    {currentMetrics.cpuPercent.toFixed(1)}%
-                  </div>
-                  <MeterBar value={currentMetrics.cpuPercent} color="#f59e0b" />
-                  <div className="text-[10px] text-zinc-500">
-                    LOAD {currentMetrics.load1.toFixed(2)} / {currentMetrics.load5.toFixed(2)} / {currentMetrics.load15.toFixed(2)}
-                  </div>
-                </div>
-
-                <div className="space-y-2 bg-[#111318] p-4 font-mono">
-                  <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-zinc-400">
-                    <span>{v5.memorySwapLabel}</span>
-                    <span>{currentMetrics.ramPercent.toFixed(0)}%</span>
-                  </div>
-                  <div className="text-2xl font-bold text-sky-400">
-                    {currentMetrics.ramUsedGB.toFixed(2)} GB
-                  </div>
-                  <MeterBar value={currentMetrics.ramPercent} color="#38bdf8" />
-                  <div className="text-[10px] text-zinc-500">
-                    TOTAL {currentMetrics.ramTotalGB.toFixed(1)} GB · SWAP {currentMetrics.swapUsedGB.toFixed(1)} GB
-                  </div>
-                </div>
-
-                <div className="space-y-2 bg-[#111318] p-4 font-mono">
-                  <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-zinc-400">
-                    <span>ROOT STORAGE</span>
-                    <span>{currentMetrics.diskPercent.toFixed(0)}%</span>
-                  </div>
-                  <div className="text-2xl font-bold text-emerald-400">
-                    {currentMetrics.diskUsedGB.toFixed(1)} GB
-                  </div>
-                  <MeterBar value={currentMetrics.diskPercent} color="#10b981" />
-                  <div className="text-[10px] text-zinc-500">
-                    CAP {currentMetrics.diskTotalGB.toFixed(1)} GB · {currentMetrics.disks?.length || 0} MOUNTS
-                  </div>
-                </div>
-
-                <div className="space-y-2 bg-[#111318] p-4 font-mono">
-                  <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-zinc-400">
-                    <span>NET THROUGHPUT</span>
-                    <span>SCORE {currentMetrics.healthScore}</span>
-                  </div>
-                  <div className="text-base font-bold text-white">
-                    ↓ {formatRate(currentMetrics.netRxKBps)}
-                  </div>
-                  <div className="text-base font-bold text-zinc-300">
-                    ↑ {formatRate(currentMetrics.netTxKBps)}
-                  </div>
-                  <div className="text-[10px] text-zinc-500">
-                    PORTS {currentMetrics.openPorts?.length || 0} · FW {currentMetrics.firewallStatus || 'N/A'}
-                  </div>
-                </div>
-              </div>
-
-              {/* Split Panels: Process Table + Disks & Subsystems */}
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-                <div className="border border-[#232730] bg-[#111318] lg:col-span-7">
-                  <div className="flex items-center justify-between border-b border-[#232730] px-3.5 py-2 font-mono text-[11px] uppercase tracking-wider text-zinc-400">
-                    <span>{v5.activeProcessMatrix}</span>
-                    <button
-                      type="button"
-                      onClick={() => onSelectTab('processes')}
-                      className="cursor-pointer text-amber-400 hover:underline"
-                    >
-                      OPEN TASK MGR →
-                    </button>
-                  </div>
-                  <table className="w-full text-start font-mono text-xs">
-                    <thead>
-                      <tr className="border-b border-[#232730] bg-[#0d0f13] text-[10px] text-zinc-500">
-                        <th className="px-3 py-2 text-start">PID</th>
-                        <th className="px-3 py-2 text-start">PROCESS</th>
-                        <th className="px-3 py-2 text-end">CPU%</th>
-                        <th className="px-3 py-2 text-end">MEM%</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#1d2129]">
-                      {(currentMetrics.processes || []).slice(0, 8).map((p) => (
-                        <tr key={p.pid} className="hover:bg-white/[0.02]">
-                          <td className="px-3 py-1.5 text-zinc-500">{p.pid}</td>
-                          <td className="max-w-[200px] truncate px-3 py-1.5 text-zinc-200">{p.command}</td>
-                          <td className="px-3 py-1.5 text-end text-amber-400">{p.cpu.toFixed(1)}</td>
-                          <td className="px-3 py-1.5 text-end text-sky-400">{p.mem.toFixed(1)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="flex flex-col gap-3 lg:col-span-5">
-                  <div className="border border-[#232730] bg-[#111318]">
-                    <div className="border-b border-[#232730] px-3.5 py-2 font-mono text-[11px] uppercase tracking-wider text-zinc-400">
-                      {v5.hostSpec}
-                    </div>
-                    <div className="divide-y divide-[#1d2129] font-mono text-xs">
-                      <div className="flex justify-between px-3.5 py-2">
-                        <span className="text-zinc-500">HOSTNAME</span>
-                        <span className="text-zinc-200">{currentMetrics.hostname || selectedServer.name}</span>
-                      </div>
-                      <div className="flex justify-between px-3.5 py-2">
-                        <span className="text-zinc-500">OS</span>
-                        <span className="truncate text-zinc-200">{currentMetrics.os || 'Linux'}</span>
-                      </div>
-                      <div className="flex justify-between px-3.5 py-2">
-                        <span className="text-zinc-500">KERNEL</span>
-                        <span className="truncate text-zinc-200">{currentMetrics.kernel || '—'}</span>
-                      </div>
-                      <div className="flex justify-between px-3.5 py-2">
-                        <span className="text-zinc-500">DOCKER / SYSTEMD</span>
-                        <span className="text-amber-400">
-                          {currentMetrics.containers?.length || 0} CT · {currentMetrics.services?.length || 0} SVC
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex-1 border border-[#232730] bg-[#111318]">
-                    <div className="border-b border-[#232730] px-3.5 py-2 font-mono text-[11px] uppercase tracking-wider text-zinc-400">
-                      {v5.mountTable}
-                    </div>
-                    <div className="space-y-2.5 p-3.5 font-mono text-xs">
-                      {(currentMetrics.disks || []).slice(0, 4).map((d) => (
-                        <div key={d.mount} className="space-y-1">
-                          <div className="flex justify-between text-[11px]">
-                            <span className="text-zinc-200">{d.mount}</span>
-                            <span className="text-zinc-400">
-                              {d.usedGB.toFixed(1)}/{d.totalGB.toFixed(1)}G ({d.percent.toFixed(0)}%)
-                            </span>
-                          </div>
-                          <MeterBar value={d.percent} color="#f59e0b" />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-          <div className={showCustomOverview ? "hidden" : "zd-surface-scope"}>{children}</div>
+          <div>{overviewCustomizer}</div>
+        )}
+        <div className={showCustomOverview ? "hidden" : "zd-surface-scope"}>{children}</div>
         </main>
       </div>
 

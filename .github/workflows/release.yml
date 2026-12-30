@@ -37,14 +37,18 @@ jobs:
       - name: Verify Zero-Telemetry & No Dangerous Sinks
         run: |
           set -euo pipefail
-          echo "Checking Go sources for forbidden outbound HTTP clients..."
-          if grep -rnE '("net/http"|http\.Get|http\.Post|http\.Head|http\.NewRequest|http\.Client)' *.go; then
+          echo "Checking Go sources for forbidden outbound HTTP clients (only manual CheckForUpdates in v09_features.go allowed)..."
+          if grep -rnE --exclude="v09_features.go" '("net/http"|http\.Get|http\.Post|http\.Head|http\.NewRequest|http\.Client)' *.go; then
             echo "ERROR: Forbidden outbound HTTP client detected in Go source!"
+            exit 1
+          fi
+          if grep -rnE '(http\.Post|http\.Put|http\.Delete|http\.DefaultClient)' v09_features.go; then
+            echo "ERROR: Forbidden HTTP mutation method detected in v09_features.go!"
             exit 1
           fi
 
           echo "Checking Frontend sources for forbidden network/eval/XSS sinks..."
-          if grep -rnE '(fetch\(|axios|XMLHttpRequest|new[[:space:]]+WebSocket\(|navigator\.sendBeacon|dangerouslySetInnerHTML|innerHTML|eval\(|new Function)' frontend/src; then
+          if grep -rnIE '(fetch\(|axios|XMLHttpRequest|new[[:space:]]+WebSocket\(|navigator\.sendBeacon|dangerouslySetInnerHTML|innerHTML|eval\(|new Function)' frontend/src; then
             echo "ERROR: Forbidden network call or dangerous DOM sink detected in frontend!"
             exit 1
           fi

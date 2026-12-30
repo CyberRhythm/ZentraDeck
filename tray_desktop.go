@@ -16,8 +16,9 @@ func (a *App) startTray() {
 		defer runtime.UnlockOSThread()
 
 		systray.Run(func() {
-			if len(trayIconBytes) > 0 {
-				systray.SetIcon(trayIconBytes)
+			initialIcon := a.currentTrayIconBytes(trayIconBytes)
+			if len(initialIcon) > 0 {
+				systray.SetIcon(initialIcon)
 			}
 			systray.SetTooltip("ZentraDeck - Server Command Center")
 
@@ -34,8 +35,15 @@ func (a *App) startTray() {
 				systray.SetTooltip(summary)
 				mStatus.SetTitle(summary)
 			}
+			a.trayIconFn = func(icon []byte) {
+				if len(icon) == 0 {
+					icon = a.currentTrayIconBytes(trayIconBytes)
+				}
+				if len(icon) > 0 {
+					systray.SetIcon(icon)
+				}
+			}
 			a.trayMu.Unlock()
-
 			go func() {
 				for {
 					select {
@@ -63,6 +71,14 @@ func (a *App) stopTray() {
 func (a *App) updateTrayText(summary string) {
 	a.trayMu.Lock()
 	fn := a.trayUpdateFn
+	a.trayIconFn = func(icon []byte) {
+		if len(icon) == 0 {
+			icon = a.currentTrayIconBytes(trayIconBytes)
+		}
+		if len(icon) > 0 {
+			systray.SetIcon(icon)
+		}
+	}
 	a.trayMu.Unlock()
 	if fn != nil {
 		fn(summary)

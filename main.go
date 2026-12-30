@@ -29,6 +29,9 @@ func main() {
 		Height:           820,
 		MinWidth:         980,
 		MinHeight:        640,
+		Frameless:        true,
+		CSSDragProperty:  "--wails-draggable",
+		CSSDragValue:     "drag",
 		BackgroundColour: &options.RGBA{R: 9, G: 13, B: 22, A: 255},
 		AssetServer: &assetserver.Options{
 			Assets: assets,

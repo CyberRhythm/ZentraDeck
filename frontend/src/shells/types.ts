@@ -123,5 +123,8 @@ export interface AppShellProps {
     settings: string;
     support: string;
   };
+  seasonalVariant?: 'normal' | 'santa' | 'snowy';
+  overviewCustomizer?: ReactNode;
+  onReorderServers?: (fromId: string, toId: string) => void;
   children: ReactNode;
 }

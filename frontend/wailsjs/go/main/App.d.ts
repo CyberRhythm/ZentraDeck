@@ -8,6 +8,8 @@ export function BroadcastCommand(arg1:Array<string>,arg2:string):Promise<Array<m
 
 export function CancelQuickCommand(arg1:string):Promise<main.ActionResult>;
 
+export function CheckForUpdates():Promise<main.UpdateCheckResult>;
+
 export function CheckSysstatPreflight(arg1:string):Promise<main.SysstatPreflightResult>;
 
 export function ClosePTY(arg1:string):Promise<void>;
@@ -52,15 +54,17 @@ export function GetDemoServers():Promise<Array<main.ServerConfig>>;
 
 export function GetDockerImages(arg1:string):Promise<main.DockerImagesResult>;
 
-export function GetDockerStats(arg1:string):Promise<main.DockerStatsResult>;
-
 export function GetDockerLogs(arg1:string,arg2:string):Promise<string>;
+
+export function GetDockerStats(arg1:string):Promise<main.DockerStatsResult>;
 
 export function GetDomainsOverview(arg1:string):Promise<main.DomainsOverviewResult>;
 
 export function GetReportExportInfo():Promise<main.ReportExportInfo>;
 
 export function GetScheduledTasks(arg1:string):Promise<main.ScheduledTasksReport>;
+
+export function GetSeasonalIconState():Promise<main.SeasonalIconState>;
 
 export function GetSecurityAudit(arg1:string):Promise<main.SecurityAuditReport>;
 
@@ -119,6 +123,8 @@ export function RebootServer(arg1:string):Promise<main.ActionResult>;
 export function RemoveDockerContainer(arg1:string,arg2:string,arg3:boolean,arg4:boolean):Promise<main.ActionResult>;
 
 export function RemoveDockerImage(arg1:string,arg2:string,arg3:boolean):Promise<main.ActionResult>;
+
+export function ReorderServers(arg1:Array<string>):Promise<Array<main.ServerConfig>>;
 
 export function ResizePTY(arg1:string,arg2:number,arg3:number):Promise<void>;
 

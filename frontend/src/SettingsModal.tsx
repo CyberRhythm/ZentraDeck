@@ -26,6 +26,8 @@ import {
   Trash2,
   User,
   X,
+  RefreshCw,
+  ExternalLink,
 } from 'lucide-react';
 import {
   QuitApp,
@@ -43,6 +45,7 @@ import {
   InspectVaultFile,
   PickVaultExportPath,
   PickVaultImportFile,
+  CheckForUpdates,
 } from '../wailsjs/go/main/App';
 import { getPQStrings } from './pqI18n';
 import QuantumIcon from './QuantumIcon';
@@ -51,6 +54,8 @@ import { BrowserOpenURL } from '../wailsjs/runtime/runtime';
 import { LANGUAGES } from './i18n';
 import { formatLocalBytes, getSettingsStrings } from './settingsI18n';
 import AppearanceSettingsTab from './AppearanceSettingsTab';
+import { getV09Strings } from './v09I18n';
+import type { SeasonalIconVariant } from './SeasonalLogo';
 import { getV05Strings } from './v05I18n';
 
 function formatVaultErrorMessage(raw: unknown, lang: string): string {
@@ -92,6 +97,9 @@ interface SettingsModalProps {
   onUpdateSettings: (patch: Partial<main.AppSettings>) => void;
   onServersImported: () => void;
   onOpenSupport: () => void;
+  seasonalVariant?: SeasonalIconVariant;
+  seasonalDaysRemaining?: number;
+  onPreviewSnow?: () => void;
   onToast: (type: 'success' | 'error', message: string) => void;
 }
 
@@ -112,9 +120,15 @@ export default function SettingsModal({
   onUpdateSettings,
   onServersImported,
   onOpenSupport,
+  seasonalVariant = 'normal',
+  seasonalDaysRemaining = 0,
+  onPreviewSnow,
   onToast,
 }: SettingsModalProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
+  const v9 = getV09Strings((settings.language || 'en') as any);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateResult, setUpdateResult] = useState<main.UpdateCheckResult | null>(null);
   const [backupFeedback, setBackupFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [backupFeedbackScope, setBackupFeedbackScope] = useState<'export' | 'import'>('import');
   const [backupStats, setBackupStats] = useState<{
@@ -534,6 +548,12 @@ export default function SettingsModal({
               <AppearanceSettingsTab
                 settings={settings}
                 onUpdateSettings={onUpdateSettings}
+                seasonalVariant={seasonalVariant}
+                seasonalDaysRemaining={seasonalDaysRemaining}
+                onPreviewSnow={() => {
+                  onClose();
+                  onPreviewSnow?.();
+                }}
                 onReopenWelcome={() => {
                   onUpdateSettings({ onboardingDone: false });
                   onClose();
@@ -1386,6 +1406,71 @@ export default function SettingsModal({
                       {ts.reportIssue}
                     </button>
                   </div>
+                </div>
+
+                {/* Optional Privacy-First Update Checker */}
+                <div className="space-y-2.5 rounded-xl border border-cyan-400/20 bg-cyan-500/[0.04] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 font-semibold text-white">
+                      <ShieldCheck className="h-4 w-4 text-cyan-400" />
+                      <span>{v9.updateSectionTitle}</span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={checkingUpdate}
+                      onClick={async () => {
+                        setCheckingUpdate(true);
+                        try {
+                          const res = await CheckForUpdates();
+                          setUpdateResult(res);
+                        } catch {
+                          setUpdateResult(
+                            main.UpdateCheckResult.createFrom({
+                              checked: true,
+                              currentVersion: appVersion,
+                              error: 'network_error',
+                            })
+                          );
+                        } finally {
+                          setCheckingUpdate(false);
+                        }
+                      }}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25 hover:text-white disabled:opacity-60"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${checkingUpdate ? 'animate-spin' : ''}`} />
+                      <span>{checkingUpdate ? v9.updateChecking : v9.updateCheckBtn}</span>
+                    </button>
+                  </div>
+
+                  <p className="text-[11px] leading-relaxed text-slate-400">
+                    {v9.updatePrivacyNote}
+                  </p>
+
+                  {updateResult && updateResult.checked && (
+                    <div className="rounded-lg border border-white/10 bg-slate-950/60 px-3 py-2 text-[11px]">
+                      {updateResult.error ? (
+                        <span className="text-amber-300">{v9.updateCheckFailed}</span>
+                      ) : updateResult.hasUpdate ? (
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-semibold text-emerald-300">
+                            {v9.updateAvailable.replace('{v}', 'v' + updateResult.latestVersion)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => BrowserOpenURL(updateResult.releaseUrl || 'https://github.com/CyberRhythm/ZentraDeck/releases')}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-emerald-500/20 px-2.5 py-1 font-semibold text-emerald-200 hover:bg-emerald-500/35"
+                          >
+                            <span>{v9.updateDownloadBtn}</span>
+                            <ExternalLink className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="font-medium text-emerald-300">
+                          {v9.updateUpToDate.replace('{v}', appVersion)}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <button
