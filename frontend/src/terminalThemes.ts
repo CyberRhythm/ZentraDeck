@@ -15,14 +15,64 @@ export interface TerminalFontOption {
   family: string;
 }
 
+export const NERD_FONT_FALLBACK = '"Symbols Nerd Font Mono"';
+const CUSTOM_FONT_PREFIX = 'custom:';
+const SAFE_CUSTOM_FONT_RE = /^[a-zA-Z0-9][a-zA-Z0-9 _.-]{0,63}$/;
+
 export const TERMINAL_FONTS: TerminalFontOption[] = [
   { id: 'auto', label: 'Match UI Theme', family: '' },
-  { id: 'jetbrains-mono', label: 'JetBrains Mono', family: '"JetBrains Mono", Consolas, monospace' },
-  { id: 'geist-mono', label: 'Geist Mono', family: '"Geist Mono", Consolas, monospace' },
-  { id: 'ibm-plex-mono', label: 'IBM Plex Mono', family: '"IBM Plex Mono", Consolas, monospace' },
-  { id: 'fira-code', label: 'Fira Code', family: '"Fira Code", Consolas, monospace' },
-  { id: 'system', label: 'System Mono', family: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' },
+  { id: 'jetbrains-mono', label: 'JetBrains Mono', family: `"JetBrains Mono", ${NERD_FONT_FALLBACK}, Consolas, monospace` },
+  { id: 'geist-mono', label: 'Geist Mono', family: `"Geist Mono", ${NERD_FONT_FALLBACK}, Consolas, monospace` },
+  { id: 'ibm-plex-mono', label: 'IBM Plex Mono', family: `"IBM Plex Mono", ${NERD_FONT_FALLBACK}, Consolas, monospace` },
+  { id: 'fira-code', label: 'Fira Code', family: `"Fira Code", ${NERD_FONT_FALLBACK}, Consolas, monospace` },
+  { id: 'system', label: 'System Mono', family: `ui-monospace, SFMono-Regular, Menlo, ${NERD_FONT_FALLBACK}, Consolas, monospace` },
+  { id: 'custom', label: 'Custom / System (Nerd Font)', family: '' },
 ];
+
+export function sanitizeCustomFontDraft(raw?: string): string {
+  if (!raw) return '';
+  return raw
+    .replace(/[^a-zA-Z0-9 _.-]/g, '')
+    .replace(/^\s+/, '')
+    .replace(/\s+/g, ' ')
+    .slice(0, 64);
+}
+
+export function sanitizeCustomFontName(raw?: string): string {
+  if (!raw) return '';
+  const cleaned = sanitizeCustomFontDraft(raw).trim();
+  return SAFE_CUSTOM_FONT_RE.test(cleaned) ? cleaned : '';
+}
+
+export function isCustomTerminalFont(fontId?: string): boolean {
+  if (!fontId) return false;
+  const trimmed = fontId.trim();
+  return trimmed === 'custom' || trimmed.startsWith(CUSTOM_FONT_PREFIX);
+}
+
+export function extractCustomFontName(fontId?: string): string {
+  if (!fontId) return '';
+  const trimmed = fontId.trim();
+  if (!trimmed.startsWith(CUSTOM_FONT_PREFIX)) return '';
+  const name = trimmed.slice(CUSTOM_FONT_PREFIX.length).trim();
+  return SAFE_CUSTOM_FONT_RE.test(name) ? name : '';
+}
+
+export function makeCustomTerminalFontId(name?: string): string {
+  const clean = sanitizeCustomFontName(name);
+  return clean ? `${CUSTOM_FONT_PREFIX}${clean}` : CUSTOM_FONT_PREFIX;
+}
+
+function appendNerdFontFallback(family: string): string {
+  if (family.includes('Symbols Nerd Font Mono')) return family;
+  const parts = family.split(',').map((p) => p.trim()).filter(Boolean);
+  const monoIdx = parts.findIndex((p) => /^(Consolas|monospace)$/i.test(p));
+  if (monoIdx >= 0) {
+    parts.splice(monoIdx, 0, NERD_FONT_FALLBACK);
+    return parts.join(', ');
+  }
+  return `${family}, ${NERD_FONT_FALLBACK}, Consolas, monospace`;
+}
 
 export const TERMINAL_THEMES: TerminalThemePreset[] = [
   {
@@ -303,9 +353,17 @@ export function getTerminalThemePreset(id?: string): TerminalThemePreset {
 }
 
 export function resolveTerminalFontFamily(fontId?: string, uiMonoFallback?: string): string {
+  const baseFallback = appendNerdFontFallback(uiMonoFallback || '"JetBrains Mono", Consolas, monospace');
   if (!fontId || fontId === 'auto') {
-    return uiMonoFallback || '"JetBrains Mono", Consolas, monospace';
+    return baseFallback;
+  }
+  if (isCustomTerminalFont(fontId)) {
+    const customName = extractCustomFontName(fontId);
+    if (customName) {
+      return `"${customName}", ${NERD_FONT_FALLBACK}, "JetBrains Mono", Consolas, monospace`;
+    }
+    return baseFallback;
   }
   const found = TERMINAL_FONTS.find((f) => f.id === fontId);
-  return found?.family || '"JetBrains Mono", Consolas, monospace';
+  return found?.family || baseFallback;
 }

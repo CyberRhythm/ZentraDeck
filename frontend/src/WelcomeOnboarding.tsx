@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode, useEffect } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -19,6 +19,11 @@ import {
   getTerminalThemePreset,
   resolveTerminalFontFamily,
   type TerminalCursorStyle,
+  extractCustomFontName,
+  isCustomTerminalFont,
+  makeCustomTerminalFontId,
+  sanitizeCustomFontDraft,
+  sanitizeCustomFontName,
 } from './terminalThemes';
 
 interface WelcomeOnboardingProps {
@@ -193,6 +198,13 @@ export default function WelcomeOnboarding({
     () => resolveTerminalFontFamily(terminalFont, '"JetBrains Mono", Consolas, monospace'),
     [terminalFont]
   );
+  const [customFontDraft, setCustomFontDraft] = useState(() =>
+    extractCustomFontName(terminalFont)
+  );
+  useEffect(() => {
+    const incoming = extractCustomFontName(terminalFont);
+    setCustomFontDraft((prev) => (prev.trim() === incoming ? prev : incoming));
+  }, [terminalFont]);
 
   const steps: { num: 1 | 2 | 3; label: string; icon: ReactNode }[] = [
     { num: 1, label: v5.stepLanguage, icon: <Globe className="h-3.5 w-3.5" /> },
@@ -462,8 +474,15 @@ export default function WelcomeOnboarding({
                   {v5.terminalFontLabel}
                 </label>
                 <select
-                  value={terminalFont || 'auto'}
-                  onChange={(e) => onSelectTerminalFont(e.target.value)}
+                  value={isCustomTerminalFont(terminalFont) ? 'custom' : (terminalFont || 'auto')}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === 'custom') {
+                      onSelectTerminalFont(makeCustomTerminalFontId(customFontDraft || extractCustomFontName(terminalFont)));
+                    } else {
+                      onSelectTerminalFont(val);
+                    }
+                  }}
                   className="w-full rounded-xl border border-white/12 bg-[#0a0c11] px-3 py-2 text-xs text-white outline-none focus:border-white/40"
                 >
                   {TERMINAL_FONTS.map((f) => (
@@ -472,6 +491,22 @@ export default function WelcomeOnboarding({
                     </option>
                   ))}
                 </select>
+                {isCustomTerminalFont(terminalFont) && (
+                  <input
+                    type="text"
+                    maxLength={64}
+                    value={customFontDraft}
+                    onChange={(e) => {
+                      const draft = sanitizeCustomFontDraft(e.target.value);
+                      setCustomFontDraft(draft);
+                      onSelectTerminalFont(makeCustomTerminalFontId(draft));
+                    }}
+                    onBlur={() => setCustomFontDraft(sanitizeCustomFontName(customFontDraft))}
+                    placeholder="e.g. MesloLGS NF"
+                    aria-label="Custom system terminal font name"
+                    className="mt-1.5 w-full rounded-xl border border-white/15 bg-[#0a0c11] px-3 py-1.5 font-mono text-[11px] text-white placeholder-zinc-500 outline-none focus:border-white/40"
+                  />
+                )}
               </div>
 
               <div className="space-y-1.5">

@@ -268,7 +268,28 @@ export default function PtyTerminal({
     term.options.fontFamily = resolvedFontFamily;
     term.options.cursorStyle = terminalCursor;
     const t = setTimeout(runFit, 20);
-    return () => clearTimeout(t);
+
+    const fontSet = typeof document !== 'undefined' ? document.fonts : undefined;
+    let disposed = false;
+    let fontRaf = 0;
+    const handleFontsDone = () => {
+      if (disposed) return;
+      cancelAnimationFrame(fontRaf);
+      fontRaf = requestAnimationFrame(() => {
+        if (!disposed) runFit();
+      });
+    };
+    if (fontSet && typeof fontSet.addEventListener === 'function') {
+      fontSet.addEventListener('loadingdone', handleFontsDone);
+    }
+    return () => {
+      disposed = true;
+      clearTimeout(t);
+      cancelAnimationFrame(fontRaf);
+      if (fontSet && typeof fontSet.removeEventListener === 'function') {
+        fontSet.removeEventListener('loadingdone', handleFontsDone);
+      }
+    };
   }, [resolvedTermTheme, resolvedFontFamily, terminalCursor, runFit]);
 
   // Initialize xterm ONCE inside persistent DOM host
