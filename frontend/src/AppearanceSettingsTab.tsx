@@ -1,7 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Layout, RotateCcw, Terminal as TerminalIcon, Type } from 'lucide-react';
+import {
+  Check,
+  Layout,
+  RotateCcw,
+  Terminal as TerminalIcon,
+  Type,
+  Snowflake,
+  Sparkles,
+} from 'lucide-react';
 import { main } from '../wailsjs/go/models';
 import { getV05Strings } from './v05I18n';
+import { getV09Strings } from './v09I18n';
+import SeasonalLogo, { type SeasonalIconVariant } from './SeasonalLogo';
 import { UI_SHELLS, normalizeShellId, type UiShellId } from './shells/types';
 import {
   TERMINAL_FONTS,
@@ -20,6 +30,9 @@ interface AppearanceSettingsTabProps {
   settings: main.AppSettings;
   onUpdateSettings: (patch: Partial<main.AppSettings>) => void;
   onReopenWelcome: () => void;
+  seasonalVariant?: SeasonalIconVariant;
+  seasonalDaysRemaining?: number;
+  onPreviewSnow?: () => void;
 }
 
 function MiniShellThumb({ id }: { id: UiShellId }) {
@@ -95,9 +108,9 @@ function MiniShellThumb({ id }: { id: UiShellId }) {
 export default function AppearanceSettingsTab({
   settings,
   onUpdateSettings,
-  onReopenWelcome,
-}: AppearanceSettingsTabProps) {
+  onReopenWelcome, seasonalVariant = 'normal', seasonalDaysRemaining = 0, onPreviewSnow }: AppearanceSettingsTabProps) {
   const v5 = getV05Strings(settings.language);
+  const v9 = getV09Strings((settings.language || 'en') as any);
   const activeShell = normalizeShellId(settings.uiTheme);
   const activeTerm = useMemo(
     () => getTerminalThemePreset(settings.terminalTheme),
@@ -355,6 +368,95 @@ export default function AppearanceSettingsTab({
                 {style}
               </button>
             ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Holiday Snowfall & Seasonal VLC-Style Icon */}
+      <div className="space-y-3 rounded-xl border border-sky-400/20 bg-gradient-to-br from-sky-500/[0.06] via-white/[0.02] to-indigo-500/[0.06] p-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-white">
+            <Snowflake className="h-4 w-4 text-sky-300" />
+            <span>{v9.festiveSectionTitle}</span>
+          </div>
+          <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/25 bg-sky-500/10 px-2 py-0.5 text-[10px] font-medium text-sky-200">
+            <Sparkles className="h-2.5 w-2.5" />
+            {v9.seasonalOfflineBadge}
+          </span>
+        </div>
+
+        {/* Idle Christmas Snowfall toggle + live preview */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-slate-950/45 px-3 py-2.5">
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-medium text-white">{v9.snowToggleLabel}</div>
+            <div className="mt-0.5 text-[11px] leading-relaxed text-slate-400">{v9.snowToggleDesc}</div>
+          </div>
+          <div className="flex items-center gap-2">
+            {onPreviewSnow && (
+              <button
+                type="button"
+                onClick={onPreviewSnow}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-sky-400/35 bg-sky-500/15 px-2.5 py-1.5 text-[11px] font-medium text-sky-200 transition hover:bg-sky-500/25 hover:text-white"
+              >
+                <Snowflake className="h-3.5 w-3.5" />
+                <span>{v9.snowPreviewBtn}</span>
+              </button>
+            )}
+            <label className="relative inline-flex cursor-pointer items-center">
+              <input
+                type="checkbox"
+                checked={settings.snowEnabled !== false}
+                onChange={(e) => onUpdateSettings({ snowEnabled: e.target.checked, snowPrefsInit: true })}
+                className="peer sr-only"
+              />
+              <div className="h-5 w-9 rounded-full bg-slate-700 transition peer-checked:bg-sky-400 after:absolute after:top-0.5 after:start-[2px] after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-all peer-checked:after:translate-x-4" />
+            </label>
+          </div>
+        </div>
+
+        {/* Seasonal App Icon (VLC-style 30-day cycle) */}
+        <div className="space-y-2 rounded-lg border border-white/10 bg-slate-950/45 px-3 py-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-slate-900/90">
+                <SeasonalLogo variant={seasonalVariant} size={24} />
+              </div>
+              <div>
+                <div className="text-xs font-medium text-white">{v9.seasonalIconLabel}</div>
+                <div className="text-[11px] text-slate-400">{v9.seasonalIconDesc}</div>
+              </div>
+            </div>
+            {seasonalDaysRemaining > 0 && (
+              <span className="shrink-0 rounded-md bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                {v9.seasonalDaysLeft.replace('{d}', String(seasonalDaysRemaining))}
+              </span>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+            {(
+              [
+                { id: 'auto', label: v9.seasonalAuto },
+                { id: 'santa', label: v9.seasonalSanta },
+                { id: 'snowy', label: v9.seasonalSnowy },
+                { id: 'normal', label: v9.seasonalClassic },
+              ] as const
+            ).map((opt) => {
+              const active = (settings.seasonalIconMode || 'auto') === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onUpdateSettings({ seasonalIconMode: opt.id })}
+                  className={`cursor-pointer rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
+                    active
+                      ? 'border-sky-400/60 bg-sky-500/20 text-sky-100'
+                      : 'border-white/10 bg-white/[0.03] text-slate-400 hover:border-white/20 hover:text-white'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>

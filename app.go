@@ -30,25 +30,30 @@ import (
 )
 
 type AppSettings struct {
-	Language           string `json:"language"`
-	ViewMode           string `json:"viewMode"`
-	PrivacyMode        bool   `json:"privacyMode"`
-	PollIntervalSec    int    `json:"pollIntervalSec"`
-	DesktopAlerts      bool   `json:"desktopAlerts"`
-	MinimizeToTray     bool   `json:"minimizeToTray"`
-	AlertPrefsInit     bool   `json:"alertPrefsInit"`
-	SftpAutoBackup     bool   `json:"sftpAutoBackup"`
-	SftpMaxBackups     int    `json:"sftpMaxBackups"`
-	SftpKeepAllBackups bool   `json:"sftpKeepAllBackups"`
-	SftpBackupDir      string `json:"sftpBackupDir"`
-	ReportExportDir    string `json:"reportExportDir"`
-	ReportExportFormat string `json:"reportExportFormat"`
-	UiTheme            string `json:"uiTheme"`
-	OnboardingDone     bool   `json:"onboardingDone"`
-	TerminalTheme      string `json:"terminalTheme"`
-	TerminalFont       string `json:"terminalFont"`
-	TerminalFontSize   int    `json:"terminalFontSize"`
-	TerminalCursor     string `json:"terminalCursor"`
+	Language            string `json:"language"`
+	ViewMode            string `json:"viewMode"`
+	PrivacyMode         bool   `json:"privacyMode"`
+	PollIntervalSec     int    `json:"pollIntervalSec"`
+	DesktopAlerts       bool   `json:"desktopAlerts"`
+	MinimizeToTray      bool   `json:"minimizeToTray"`
+	AlertPrefsInit      bool   `json:"alertPrefsInit"`
+	SftpAutoBackup      bool   `json:"sftpAutoBackup"`
+	SftpMaxBackups      int    `json:"sftpMaxBackups"`
+	SftpKeepAllBackups  bool   `json:"sftpKeepAllBackups"`
+	SftpBackupDir       string `json:"sftpBackupDir"`
+	ReportExportDir     string `json:"reportExportDir"`
+	ReportExportFormat  string `json:"reportExportFormat"`
+	UiTheme             string `json:"uiTheme"`
+	OnboardingDone      bool   `json:"onboardingDone"`
+	TerminalTheme       string `json:"terminalTheme"`
+	TerminalFont        string `json:"terminalFont"`
+	TerminalFontSize    int    `json:"terminalFontSize"`
+	TerminalCursor      string `json:"terminalCursor"`
+	SnowEnabled         bool   `json:"snowEnabled"`
+	SnowPrefsInit       bool   `json:"snowPrefsInit"`
+	SeasonalIconMode    string `json:"seasonalIconMode"`
+	SeasonalLaunchCount int    `json:"seasonalLaunchCount"`
+	WorkspaceLayoutJSON string `json:"workspaceLayoutJson"`
 }
 
 type ServerConfig struct {
@@ -217,6 +222,7 @@ type App struct {
 	trayStopCh   chan struct{}
 	trayStopOnce sync.Once
 	trayUpdateFn func(string)
+	trayIconFn   func([]byte)
 	windowHidden bool
 	forceQuit    bool
 	notifIcon    string
@@ -232,25 +238,30 @@ var supportedLanguages = map[string]bool{
 
 func defaultSettings() AppSettings {
 	return AppSettings{
-		Language:           "en",
-		ViewMode:           "simple",
-		PrivacyMode:        false,
-		PollIntervalSec:    2,
-		DesktopAlerts:      true,
-		MinimizeToTray:     platformSupportsTray,
-		AlertPrefsInit:     true,
-		SftpAutoBackup:     false,
-		SftpMaxBackups:     5,
-		SftpKeepAllBackups: false,
-		SftpBackupDir:      "",
-		ReportExportDir:    "",
-		ReportExportFormat: "md",
-		UiTheme:            "bento",
-		OnboardingDone:     false,
-		TerminalTheme:      "zentra-dark",
-		TerminalFont:       "auto",
-		TerminalFontSize:   13,
-		TerminalCursor:     "bar",
+		Language:            "en",
+		ViewMode:            "simple",
+		PrivacyMode:         false,
+		PollIntervalSec:     2,
+		DesktopAlerts:       true,
+		MinimizeToTray:      platformSupportsTray,
+		AlertPrefsInit:      true,
+		SftpAutoBackup:      false,
+		SftpMaxBackups:      5,
+		SftpKeepAllBackups:  false,
+		SftpBackupDir:       "",
+		ReportExportDir:     "",
+		ReportExportFormat:  "md",
+		UiTheme:             "bento",
+		OnboardingDone:      false,
+		TerminalTheme:       "zentra-dark",
+		TerminalFont:        "auto",
+		TerminalFontSize:    13,
+		TerminalCursor:      "bar",
+		SnowEnabled:         true,
+		SnowPrefsInit:       true,
+		SeasonalIconMode:    "auto",
+		SeasonalLaunchCount: 0,
+		WorkspaceLayoutJSON: "",
 	}
 }
 
@@ -325,6 +336,7 @@ func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	_ = a.loadSettings()
 	_ = a.loadServers()
+	a.bumpSeasonalLaunchCount()
 	a.initAlertsAndTray()
 }
 
@@ -407,6 +419,17 @@ func normalizeAppSettings(s *AppSettings) {
 		s.ReportExportFormat = "md"
 	}
 	normalizeAppearanceSettings(s)
+	if !s.SnowPrefsInit {
+		s.SnowEnabled = true
+		s.SnowPrefsInit = true
+	}
+	s.SeasonalIconMode = normalizeSeasonalMode(s.SeasonalIconMode)
+	if s.SeasonalLaunchCount < 0 {
+		s.SeasonalLaunchCount = 0
+	}
+	if len(s.WorkspaceLayoutJSON) > 262144 {
+		s.WorkspaceLayoutJSON = ""
+	}
 }
 
 func (a *App) loadSettingsFromDir(dir string) error {
@@ -443,10 +466,14 @@ func (a *App) GetSettings() AppSettings {
 func (a *App) saveSettingsToDir(dir string, s AppSettings) (AppSettings, error) {
 	a.settingsMu.Lock()
 	defer a.settingsMu.Unlock()
-
 	normalizeAppSettings(&s)
 	a.mu.Lock()
+	prevCount := a.settings.SeasonalLaunchCount
+	if s.SeasonalLaunchCount < prevCount {
+		s.SeasonalLaunchCount = prevCount
+	}
 	s.AlertPrefsInit = true
+	s.SnowPrefsInit = true
 	a.settings = s
 	a.mu.Unlock()
 
@@ -465,7 +492,11 @@ func (a *App) SaveSettings(s AppSettings) (AppSettings, error) {
 	if err != nil {
 		return s, err
 	}
-	return a.saveSettingsToDir(dir, s)
+	saved, err := a.saveSettingsToDir(dir, s)
+	if err == nil {
+		a.refreshTrayIcon(nil)
+	}
+	return saved, err
 }
 
 func (a *App) initDemoStates() {

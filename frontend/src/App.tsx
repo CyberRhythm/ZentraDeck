@@ -1,6 +1,18 @@
 import { getPQStrings } from './pqI18n';
 import QuantumIcon from './QuantumIcon';
 import { APP_VERSION, APP_VERSION_NUM } from './version';
+import CustomTitlebar from './CustomTitlebar';
+import IdleSnowOverlay from './IdleSnowOverlay';
+import SeasonalLogo, { type SeasonalIconVariant } from './SeasonalLogo';
+import WorkspaceCustomizer, { WorkspaceStickersLayer } from './WorkspaceCustomizer';
+import {
+  getViewStickers,
+  parseWorkspaceLayout,
+  serializeWorkspaceLayout,
+  setViewStickers,
+  type ViewWorkspaceConfig,
+  type WorkspaceLayoutConfig,
+} from './workspaceLayout';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -94,6 +106,8 @@ import {
   AcceptNewHostKey,
   TestConnection,
   ToggleDemoOutage,
+  GetSeasonalIconState,
+  ReorderServers,
 } from '../wailsjs/go/main/App';
 import { main } from '../wailsjs/go/models';
 import { BrowserOpenURL, EventsOn } from '../wailsjs/runtime/runtime';
@@ -332,10 +346,21 @@ export default function App() {
       terminalFont: 'auto',
       terminalFontSize: 13,
       terminalCursor: 'bar',
+      snowEnabled: true,
+      snowPrefsInit: true,
+      seasonalIconMode: 'auto',
+      workspaceLayoutJson: '',
     })
   );
   const settingsRef = useRef<main.AppSettings>(settings);
   const settingsSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const stickerStageRef = useRef<HTMLDivElement | null>(null);
+  const [snowPreviewTick, setSnowPreviewTick] = useState(0);
+  const [workspaceEditMode, setWorkspaceEditMode] = useState(false);
+  const [seasonalInfo, setSeasonalInfo] = useState<{
+    variant: SeasonalIconVariant;
+    daysRemaining: number;
+  }>({ variant: 'normal', daysRemaining: 0 });
 
   const [servers, setServers] = useState<main.ServerConfig[]>([]);
   const [demoServers, setDemoServers] = useState<main.ServerConfig[]>([]);
@@ -521,6 +546,65 @@ export default function App() {
       return queued;
     },
     []
+  );
+
+  // Sync offline VLC-style 30-day seasonal icon state
+  useEffect(() => {
+    let alive = true;
+    GetSeasonalIconState()
+      .then((st) => {
+        if (!alive || !st) return;
+        const v: SeasonalIconVariant =
+          st.variant === 'santa' || st.variant === 'snowy' ? st.variant : 'normal';
+        setSeasonalInfo({ variant: v, daysRemaining: Number(st.daysRemaining) || 0 });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [settings.seasonalIconMode, settingsLoaded]);
+
+  const workspaceLayout: WorkspaceLayoutConfig = useMemo(
+    () => parseWorkspaceLayout(settings.workspaceLayoutJson),
+    [settings.workspaceLayoutJson]
+  );
+
+  const handleUpdateWorkspaceView = useCallback(
+    (key: 'fleet' | 'overview', nextView: ViewWorkspaceConfig) => {
+      const nextLayout: WorkspaceLayoutConfig = {
+        ...workspaceLayout,
+        [key]: nextView,
+      };
+      updateSettings({ workspaceLayoutJson: serializeWorkspaceLayout(nextLayout) });
+    },
+    [workspaceLayout, updateSettings]
+  );
+
+  const handleReorderServers = useCallback(
+    (fromId: string, toId: string) => {
+      if (!fromId || !toId || fromId === toId) return;
+      const reorderList = (list: main.ServerConfig[]) => {
+        const next = [...list];
+        const fromIdx = next.findIndex((s) => s.id === fromId);
+        const toIdx = next.findIndex((s) => s.id === toId);
+        if (fromIdx < 0 || toIdx < 0) return list;
+        const [moved] = next.splice(fromIdx, 1);
+        next.splice(toIdx, 0, moved);
+        return next;
+      };
+      if (demoMode) {
+        setDemoServers((prev) => reorderList(prev));
+        return;
+      }
+      setServers((prev) => {
+        const next = reorderList(prev);
+        if (next !== prev) {
+          ReorderServers(next.map((s) => s.id)).catch((err) => console.error(err));
+        }
+        return next;
+      });
+    },
+    [demoMode]
   );
 
   // Live streaming terminal events
@@ -1213,138 +1297,34 @@ export default function App() {
           {viewPage === 'fleet' ? (
             /* FLEET OVERVIEW GRID */
             <div className="space-y-5">
-              <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-                <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur-xl">
-                  <span className="text-xs text-slate-400">{t.totalServers}</span>
-                  <div className="mt-1 text-2xl font-bold text-white">{fleetStats.total}</div>
-                </div>
-                <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur-xl">
-                  <span className="text-xs text-slate-400">{t.onlineServers}</span>
-                  <div className="mt-1 text-2xl font-bold text-emerald-400">
-                    {fleetStats.online} / {fleetStats.total}
-                  </div>
-                </div>
-                <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur-xl">
-                  <span className="text-xs text-slate-400">{t.avgCpu}</span>
-                  <div className="mt-1 text-2xl font-bold text-cyan-300">{fleetStats.avgCpu}%</div>
-                </div>
-                <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur-xl">
-                  <span className="text-xs text-slate-400">{t.avgRam}</span>
-                  <div className="mt-1 text-2xl font-bold text-indigo-300">{fleetStats.avgRam}%</div>
-                </div>
-              </div>
-
-              {activeServers.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-white/10 bg-slate-900/40 p-10 text-center">
-                  <p className="text-sm text-slate-400">{t.noServers}</p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                  {activeServers.map((srv) => {
-                    const m = metricsMap[srv.id];
-                    return (
-                      <div
-                        key={srv.id}
-                        onClick={() => {
-                          setSelectedId(srv.id);
-                          setViewPage('server');
-                        }}
-                        className="cursor-pointer rounded-2xl border border-white/10 bg-slate-900/65 p-5 transition hover:border-cyan-400/40 hover:bg-slate-900/90"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            <span
-                              className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                                m === undefined
-                                  ? 'bg-slate-500'
-                                  : m.online
-                                    ? 'bg-emerald-400'
-                                    : 'bg-rose-500'
-                              }`}
-                            />
-                            <h3 className="truncate text-base font-bold text-white">{srv.name}</h3>
-                          </div>
-                          {m?.online && (
-                            <span
-                              className="rounded-lg px-2 py-0.5 text-xs font-bold"
-                              style={{
-                                color: getScoreColor(m.healthScore),
-                                backgroundColor: 'rgba(255,255,255,0.06)',
-                              }}
-                            >
-                              {m.healthScore}
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="mt-1 flex items-center justify-between text-xs text-slate-400">
-                          <span className="font-mono">{maskText(srv.host, settings.privacyMode)}</span>
-                          <span>{m?.online ? `${m.latencyMs} ms` : m ? t.offline : t.connecting}</span>
-                        </div>
-
-                        {m?.online ? (
-                          <div className="mt-4 space-y-2.5 text-xs">
-                            {[
-                              { label: 'CPU', val: m.cpuPercent },
-                              { label: 'RAM', val: m.ramPercent },
-                              { label: 'DISK', val: m.diskPercent },
-                            ].map((bar) => (
-                              <div key={bar.label}>
-                                <div className="mb-1 flex justify-between text-[11px]">
-                                  <span className="text-slate-400">{bar.label}</span>
-                                  <span className="font-mono font-semibold text-slate-200">{bar.val}%</span>
-                                </div>
-                                <div className="h-1.5 overflow-hidden rounded-full bg-slate-800">
-                                  <div
-                                    className={`h-full rounded-full bg-gradient-to-r ${getBarColor(bar.val)}`}
-                                    style={{ width: `${Math.min(100, bar.val)}%` }}
-                                  />
-                                </div>
-                              </div>
-                            ))}
-
-                            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-2.5 text-[11px] text-slate-400">
-                              <span>
-                                {t.uptime}: <strong className="text-slate-200">{m.uptime || '-'}</strong>
-                              </span>
-                              <div className="flex items-center gap-2">
-                                {m.dockerAvailable && (
-                                  <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-sky-300">
-                                    Docker: {(m.containers || []).length}
-                                  </span>
-                                )}
-                                <span
-                                  className={`rounded px-1.5 py-0.5 ${
-                                    m.firewallStatus === 'active'
-                                      ? 'bg-emerald-500/15 text-emerald-300'
-                                      : 'bg-white/5 text-slate-400'
-                                  }`}
-                                >
-                                  FW: {m.firewallStatus}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        ) : (
-                          m?.error ? (() => {
-                            const fe = explainConnectionError(m.error, lang, !!settings.privacyMode);
-                            return (
-                              <div className="mt-4 space-y-1 rounded-xl border border-rose-500/15 bg-slate-950/60 p-3 text-xs">
-                                <p className="font-semibold text-rose-200">{fe.title}</p>
-                                <p className="text-[11px] leading-relaxed text-slate-400">{fe.hint}</p>
-                              </div>
-                            );
-                          })() : (
-                            <p className="mt-4 rounded-xl bg-slate-950/60 p-3 text-xs text-slate-400">
-                              {t.connecting}
-                            </p>
-                          )
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+              <WorkspaceCustomizer
+                viewKey="fleet"
+                shellId={activeShell}
+                lang={lang}
+                config={workspaceLayout.fleet}
+                editMode={workspaceEditMode}
+                onToggleEditMode={() => setWorkspaceEditMode((v) => !v)}
+                onChangeConfig={(next) => handleUpdateWorkspaceView('fleet', next)}
+                servers={activeServers}
+                selectedServer={selectedServer}
+                metricsMap={metricsMap}
+                currentMetrics={currentMetrics}
+                currentHistory={currentHistory}
+                privacyMode={settings.privacyMode}
+                onSelectServer={(id) => {
+                  setSelectedId(id);
+                  setViewPage('server');
+                }}
+                onReorderServers={handleReorderServers}
+                onSelectTab={(tab) => setActiveTab(tab)}
+                onOpenAddServer={handleOpenAddServer}
+                onOpenBroadcast={() => setBroadcastOpen(true)}
+                onOpenSettings={(tab) => {
+                  setSettingsTab(tab || 'appearance');
+                  setSettingsModalOpen(true);
+                }}
+                onPushToast={pushToast}
+              />
             </div>
           ) : !selectedServer ? (
             /* EMPTY STATE */
@@ -1504,396 +1484,34 @@ export default function App() {
 
               {activeTab === 'overview' && (
                 <div className="space-y-5">
-                  {/* Health Banner */}
-                  <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur-xl">
-                    <div className="flex items-center gap-4">
-                      <div className="relative flex h-14 w-14 items-center justify-center">
-                        <svg className="h-14 w-14 -rotate-90" viewBox="0 0 36 36">
-                          <path
-                            d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                            fill="none"
-                            stroke="rgba(148,163,184,0.18)"
-                            strokeWidth="3.2"
-                          />
-                          <path
-                            d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                            fill="none"
-                            stroke={getScoreColor(currentMetrics?.healthScore ?? 100)}
-                            strokeWidth="3.2"
-                            strokeDasharray={`${currentMetrics?.healthScore ?? 100}, 100`}
-                            strokeLinecap="round"
-                          />
-                        </svg>
-                        <span className="absolute text-sm font-bold text-white">
-                          {currentMetrics?.healthScore ?? '--'}
-                        </span>
-                      </div>
-
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                            {t.healthScore}
-                          </span>
-                          <Shield className="h-3.5 w-3.5 text-emerald-400" />
-                          <HelpTip text={h.healthScore} />
-                        </div>
-                        {currentMetrics && (currentMetrics.healthIssues?.length || 0) > 0 ? (
-                          <div className="mt-1 flex flex-wrap gap-1.5">
-                            {currentMetrics.healthIssues.map((issue) => (
-                              <span
-                                key={issue}
-                                className="inline-flex items-center gap-1 rounded-lg border border-amber-400/30 bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-200"
-                              >
-                                <AlertTriangle className="h-3 w-3" />
-                                {translateHealthIssue(issue)}
-                              </span>
-                            ))}
-                          </div>
-                        ) : (
-                          <p className="mt-0.5 text-sm font-medium text-emerald-300">{t.allHealthy}</p>
-                        )}
-                      </div>
-                    </div>
-
-                    {isPro && currentMetrics && (
-                      <div className="flex flex-wrap items-center gap-3 text-xs">
-                        <div className="rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2">
-                          <span className="flex items-center gap-1.5 text-[10px] uppercase text-slate-400">{t.loadAvg}<HelpTip text={h.loadAvg} /></span>
-                          <span className="font-mono font-semibold text-cyan-300">
-                            {currentMetrics.load1.toFixed(2)} / {currentMetrics.load5.toFixed(2)} /{' '}
-                            {currentMetrics.load15.toFixed(2)}
-                          </span>
-                        </div>
-                        <div className="rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2">
-                          <span className="flex items-center gap-1.5 text-[10px] uppercase text-slate-400">{t.swapUsage}<HelpTip text={h.swapUsage} /></span>
-                          <span className="font-mono font-semibold text-indigo-300">
-                            {currentMetrics.swapUsedGB} / {currentMetrics.swapTotalGB} GB (
-                            {currentMetrics.swapPercent}%)
-                          </span>
-                        </div>
-                        <div className="rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2">
-                          <span className="flex items-center gap-1.5 text-[10px] uppercase text-slate-400">{t.firewall}<HelpTip text={h.firewall} /></span>
-                          <span
-                            className={`font-semibold ${
-                              currentMetrics.firewallStatus === 'active'
-                                ? 'text-emerald-300'
-                                : currentMetrics.firewallStatus === 'inactive'
-                                  ? 'text-amber-300'
-                                  : 'text-slate-400'
-                            }`}
-                          >
-                            {currentMetrics.firewallStatus === 'active'
-                              ? t.fwActive
-                              : currentMetrics.firewallStatus === 'inactive'
-                                ? t.fwInactive
-                                : t.fwUnknown}
-                          </span>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* 4 KPI Cards */}
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur-xl">
-                      <div className="flex items-center justify-between">
-                        <span className="flex items-center gap-1.5 text-xs font-medium text-slate-400">{t.cpuUsage}<HelpTip text={h.cpuUsage} /></span>
-                        <Cpu className="h-4 w-4 text-cyan-400" />
-                      </div>
-                      <div className="mt-2 flex items-baseline justify-between">
-                        <span className="text-2xl font-bold text-white">
-                          {currentMetrics ? `${currentMetrics.cpuPercent}%` : '--'}
-                        </span>
-                        <span className="text-xs text-slate-400">
-                          {currentMetrics?.cpuCores || 1} {t.cores}
-                        </span>
-                      </div>
-                      <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-                        <div
-                          className={`h-full rounded-full bg-gradient-to-r transition-all duration-500 ${getBarColor(
-                            currentMetrics?.cpuPercent || 0
-                          )}`}
-                          style={{ width: `${Math.min(100, currentMetrics?.cpuPercent || 0)}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur-xl">
-                      <div className="flex items-center justify-between">
-                        <span className="flex items-center gap-1.5 text-xs font-medium text-slate-400">{t.ramUsage}<HelpTip text={h.ramUsage} /></span>
-                        <MemoryStick className="h-4 w-4 text-indigo-400" />
-                      </div>
-                      <div className="mt-2 flex items-baseline justify-between">
-                        <span className="text-2xl font-bold text-white">
-                          {currentMetrics ? `${currentMetrics.ramPercent}%` : '--'}
-                        </span>
-                        <span className="text-xs text-slate-400">
-                          {currentMetrics
-                            ? `${currentMetrics.ramUsedGB} / ${currentMetrics.ramTotalGB} GB`
-                            : '--'}
-                        </span>
-                      </div>
-                      <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-                        <div
-                          className={`h-full rounded-full bg-gradient-to-r transition-all duration-500 ${getBarColor(
-                            currentMetrics?.ramPercent || 0
-                          )}`}
-                          style={{ width: `${Math.min(100, currentMetrics?.ramPercent || 0)}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur-xl">
-                      <div className="flex items-center justify-between">
-                        <span className="flex items-center gap-1.5 text-xs font-medium text-slate-400">{t.diskUsage}<HelpTip text={h.diskUsage} /></span>
-                        <HardDrive className="h-4 w-4 text-emerald-400" />
-                      </div>
-                      <div className="mt-2 flex items-baseline justify-between">
-                        <span className="text-2xl font-bold text-white">
-                          {currentMetrics ? `${currentMetrics.diskPercent}%` : '--'}
-                        </span>
-                        <span className="text-xs text-slate-400">
-                          {currentMetrics
-                            ? `${currentMetrics.diskUsedGB} / ${currentMetrics.diskTotalGB} GB`
-                            : '--'}
-                        </span>
-                      </div>
-                      <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-                        <div
-                          className={`h-full rounded-full bg-gradient-to-r transition-all duration-500 ${getBarColor(
-                            currentMetrics?.diskPercent || 0
-                          )}`}
-                          style={{ width: `${Math.min(100, currentMetrics?.diskPercent || 0)}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur-xl">
-                      <div className="flex items-center justify-between">
-                        <span className="flex items-center gap-1.5 text-xs font-medium text-slate-400">{t.networkTraffic}<HelpTip text={h.networkTraffic} /></span>
-                        <Network className="h-4 w-4 text-violet-400" />
-                      </div>
-                      <div className="mt-2.5 space-y-1.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="flex items-center gap-1.5 text-slate-400">
-                            <Download className="h-3.5 w-3.5 text-emerald-400" />
-                            {t.download}
-                          </span>
-                          <span className="font-mono font-semibold text-emerald-300">
-                            {formatRate(currentMetrics?.netRxKBps || 0)}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="flex items-center gap-1.5 text-slate-400">
-                            <Upload className="h-3.5 w-3.5 text-sky-400" />
-                            {t.upload}
-                          </span>
-                          <span className="font-mono font-semibold text-sky-300">
-                            {formatRate(currentMetrics?.netTxKBps || 0)}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Charts */}
-                  <div className={`grid grid-cols-1 gap-4 ${isPro ? 'xl:grid-cols-2' : ''}`}>
-                    <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur-xl">
-                      <div className="mb-3 flex items-center justify-between">
-                        <h3 className="text-sm font-semibold text-white">
-                          {t.liveChart} {DASH} CPU & RAM (%)
-                        </h3>
-                        <div className="flex items-center gap-3 text-[11px]">
-                          <span className="flex items-center gap-1.5 text-cyan-300">
-                            <span className="h-2 w-2 rounded-full bg-cyan-400" /> CPU
-                          </span>
-                          <span className="flex items-center gap-1.5 text-indigo-300">
-                            <span className="h-2 w-2 rounded-full bg-indigo-400" /> RAM
-                          </span>
-                        </div>
-                      </div>
-                      <div className="h-56 w-full">
-                        <ResponsiveContainer width="100%" height="100%">
-                          <AreaChart data={currentHistory}>
-                            <defs>
-                              <linearGradient id="cpuGrad" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="5%" stopColor="#22d3ee" stopOpacity={0.35} />
-                                <stop offset="95%" stopColor="#22d3ee" stopOpacity={0} />
-                              </linearGradient>
-                              <linearGradient id="ramGrad" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="5%" stopColor="#818cf8" stopOpacity={0.35} />
-                                <stop offset="95%" stopColor="#818cf8" stopOpacity={0} />
-                              </linearGradient>
-                            </defs>
-                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.1)" />
-                            <XAxis dataKey="time" stroke="#64748b" fontSize={10} tickLine={false} />
-                            <YAxis domain={[0, 100]} stroke="#64748b" fontSize={10} tickLine={false} />
-                            <Tooltip
-                              contentStyle={{
-                                backgroundColor: '#0f172a',
-                                border: '1px solid rgba(255,255,255,0.12)',
-                                borderRadius: '12px',
-                                fontSize: '12px',
-                              }}
-                              formatter={(val: unknown) => [`${Number(val ?? 0).toFixed(1)}%`]}
-                            />
-                            <Area
-                              type="monotone"
-                              dataKey="cpu"
-                              name="CPU"
-                              stroke="#22d3ee"
-                              strokeWidth={2}
-                              fill="url(#cpuGrad)"
-                              isAnimationActive={false}
-                            />
-                            <Area
-                              type="monotone"
-                              dataKey="ram"
-                              name="RAM"
-                              stroke="#818cf8"
-                              strokeWidth={2}
-                              fill="url(#ramGrad)"
-                              isAnimationActive={false}
-                            />
-                          </AreaChart>
-                        </ResponsiveContainer>
-                      </div>
-                    </div>
-
-                    {isPro && (
-                      <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur-xl">
-                        <div className="mb-3 flex items-center justify-between">
-                          <h3 className="text-sm font-semibold text-white">
-                            {t.networkTraffic} (KB/s)
-                          </h3>
-                          <div className="flex items-center gap-3 text-[11px]">
-                            <span className="flex items-center gap-1.5 text-emerald-300">
-                              <span className="h-2 w-2 rounded-full bg-emerald-400" /> {t.download}
-                            </span>
-                            <span className="flex items-center gap-1.5 text-sky-300">
-                              <span className="h-2 w-2 rounded-full bg-sky-400" /> {t.upload}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="h-56 w-full">
-                          <ResponsiveContainer width="100%" height="100%">
-                            <AreaChart data={currentHistory}>
-                              <defs>
-                                <linearGradient id="rxGrad" x1="0" y1="0" x2="0" y2="1">
-                                  <stop offset="5%" stopColor="#34d399" stopOpacity={0.35} />
-                                  <stop offset="95%" stopColor="#34d399" stopOpacity={0} />
-                                </linearGradient>
-                                <linearGradient id="txGrad" x1="0" y1="0" x2="0" y2="1">
-                                  <stop offset="5%" stopColor="#38bdf8" stopOpacity={0.35} />
-                                  <stop offset="95%" stopColor="#38bdf8" stopOpacity={0} />
-                                </linearGradient>
-                              </defs>
-                              <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.1)" />
-                              <XAxis dataKey="time" stroke="#64748b" fontSize={10} tickLine={false} />
-                              <YAxis stroke="#64748b" fontSize={10} tickLine={false} />
-                              <Tooltip
-                                contentStyle={{
-                                  backgroundColor: '#0f172a',
-                                  border: '1px solid rgba(255,255,255,0.12)',
-                                  borderRadius: '12px',
-                                  fontSize: '12px',
-                                }}
-                                formatter={(val: unknown) => [formatRate(Number(val ?? 0))]}
-                              />
-                              <Area
-                                type="monotone"
-                                dataKey="rx"
-                                name={t.download}
-                                stroke="#34d399"
-                                strokeWidth={2}
-                                fill="url(#rxGrad)"
-                                isAnimationActive={false}
-                              />
-                              <Area
-                                type="monotone"
-                                dataKey="tx"
-                                name={t.upload}
-                                stroke="#38bdf8"
-                                strokeWidth={2}
-                                fill="url(#txGrad)"
-                                isAnimationActive={false}
-                              />
-                            </AreaChart>
-                          </ResponsiveContainer>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Storage Partitions (Pro) or Top 5 Processes Preview (Simple) */}
-                  {isPro ? (
-                    currentMetrics &&
-                    currentMetrics.disks &&
-                    currentMetrics.disks.length > 0 && (
-                      <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur-xl">
-                        <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-white">{t.storagePartitions}<HelpTip text={h.storagePartitions} /></h3>
-                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-                          {currentMetrics.disks.map((d) => (
-                            <div
-                              key={d.mount}
-                              className="rounded-xl border border-white/5 bg-slate-950/60 p-3"
-                            >
-                              <div className="flex items-center justify-between text-xs">
-                                <span className="font-mono font-semibold text-cyan-300">{d.mount}</span>
-                                <span className="text-slate-300">
-                                  {d.usedGB} / {d.totalGB} GB ({d.percent}%)
-                                </span>
-                              </div>
-                              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-                                <div
-                                  className={`h-full rounded-full bg-gradient-to-r ${getBarColor(d.percent)}`}
-                                  style={{ width: `${Math.min(100, d.percent)}%` }}
-                                />
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )
-                  ) : (
-                    <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur-xl">
-                      <div className="mb-3 flex items-center justify-between">
-                        <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
-                          <ListTree className="h-4 w-4 text-cyan-400" />
-                          {t.topProcesses}
-                          <HelpTip text={h.processes} />
-                        </h3>
-                        <button
-                          onClick={() => setActiveTab('processes')}
-                          className="text-xs font-medium text-cyan-300 hover:underline"
-                        >
-                          {t.all} ({processes.length})
-                        </button>
-                      </div>
-                      {processes.length === 0 ? (
-                        <p className="py-4 text-center text-xs text-slate-400">{t.noProcesses}</p>
-                      ) : (
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
-                          {processes.slice(0, 5).map((p) => (
-                            <div
-                              key={p.pid}
-                              className="rounded-xl border border-white/5 bg-slate-950/60 p-3 text-xs"
-                            >
-                              <div className="truncate font-mono font-semibold text-white">{p.command}</div>
-                              <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400">
-                                <span>
-                                  CPU <strong className="text-cyan-300">{p.cpu}%</strong>
-                                </span>
-                                <span>
-                                  RAM <strong className="text-indigo-300">{p.mem}%</strong>
-                                </span>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
+                  <WorkspaceCustomizer
+                    viewKey="overview"
+                    shellId={activeShell}
+                    lang={lang}
+                    config={workspaceLayout.overview}
+                    editMode={workspaceEditMode}
+                    onToggleEditMode={() => setWorkspaceEditMode((v) => !v)}
+                    onChangeConfig={(next) => handleUpdateWorkspaceView('overview', next)}
+                    servers={activeServers}
+                    selectedServer={selectedServer}
+                    metricsMap={metricsMap}
+                    currentMetrics={currentMetrics}
+                    currentHistory={currentHistory}
+                    privacyMode={settings.privacyMode}
+                    onSelectServer={(id) => {
+                      setSelectedId(id);
+                      setViewPage('server');
+                    }}
+                    onReorderServers={handleReorderServers}
+                    onSelectTab={(tab) => setActiveTab(tab)}
+                    onOpenAddServer={handleOpenAddServer}
+                    onOpenBroadcast={() => setBroadcastOpen(true)}
+                    onOpenSettings={(tab) => {
+                      setSettingsTab(tab || 'appearance');
+                      setSettingsModalOpen(true);
+                    }}
+                    onPushToast={pushToast}
+                  />
                 </div>
               )}
 
@@ -2579,6 +2197,35 @@ export default function App() {
       setSettingsModalOpen(true);
     },
     onOpenSupport: () => setSupportModalOpen(true),
+    seasonalVariant: seasonalInfo.variant,
+    onReorderServers: handleReorderServers,
+    overviewCustomizer: (
+      <WorkspaceCustomizer
+        viewKey="overview"
+        shellId={activeShell}
+        lang={lang}
+        config={workspaceLayout.overview}
+        editMode={workspaceEditMode}
+        onToggleEditMode={() => setWorkspaceEditMode((v) => !v)}
+        onChangeConfig={(next) => handleUpdateWorkspaceView('overview', next)}
+        servers={activeServers}
+        selectedServer={selectedServer}
+        metricsMap={metricsMap}
+        currentMetrics={currentMetrics}
+        currentHistory={currentHistory}
+        privacyMode={settings.privacyMode}
+        onSelectServer={(id) => { setSelectedId(id); setViewPage('server'); }}
+        onReorderServers={handleReorderServers}
+        onSelectTab={(tab) => setActiveTab(tab)}
+        onOpenAddServer={handleOpenAddServer}
+        onOpenBroadcast={() => setBroadcastOpen(true)}
+        onOpenSettings={(tab) => {
+          setSettingsTab(tab || 'appearance');
+          setSettingsModalOpen(true);
+        }}
+        onPushToast={pushToast}
+      />
+    ),
     labels: {
       fleet: t.fleetOverview,
       servers: t.servers,
@@ -2596,9 +2243,32 @@ export default function App() {
     },
   };
 
+  const showStickersOnCurrentView =
+    viewPage === 'fleet' || (viewPage === 'server' && activeTab === 'overview');
+  const activeStickerKey: 'fleet' | 'overview' = viewPage === 'fleet' ? 'fleet' : 'overview';
+  const titlebarSubtitle =
+    viewPage === 'fleet'
+      ? `${t.fleetOverview} · ${fleetStats.online}/${fleetStats.total}`
+      : selectedServer
+        ? `${selectedServer.name}${currentMetrics?.online ? ` · CPU ${Math.round(currentMetrics.cpuPercent)}% · RAM ${Math.round(currentMetrics.ramPercent)}%` : ''}`
+        : undefined;
+
   return (
     <>
-    <div data-shell={activeShell} className="relative h-screen w-screen overflow-hidden">
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#090d16]">
+      <CustomTitlebar
+        shellId={activeShell}
+        appVersion={APP_VERSION}
+        seasonalVariant={seasonalInfo.variant}
+        subtitle={titlebarSubtitle}
+        snowActiveHint={settings.snowEnabled !== false}
+        onOpenAboutUpdates={() => {
+          setSettingsTab('about');
+          setSettingsModalOpen(true);
+        }}
+        onTriggerSnowPreview={() => setSnowPreviewTick((n) => n + 1)}
+      />
+      <div ref={stickerStageRef} data-shell={activeShell} className={`relative min-h-0 flex-1 w-full overflow-hidden ${workspaceEditMode ? "select-none" : ""}`}>
       {activeShell === 'bento' && (
         <Suspense fallback={null}><BentoDockShell {...shellProps}>{workspaceContent}</BentoDockShell></Suspense>
       )}
@@ -2609,7 +2279,7 @@ export default function App() {
         <Suspense fallback={null}><AtelierShell {...shellProps}>{workspaceContent}</AtelierShell></Suspense>
       )}
       {activeShell === 'original' && (
-    <div className="relative flex h-screen w-screen overflow-hidden bg-[#090d16] text-slate-100 select-none">
+    <div className="relative flex h-full w-full overflow-hidden bg-[#090d16] text-slate-100 select-none">
       {/* Ambient Background */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <div className="absolute -left-24 -top-24 h-96 w-96 rounded-full bg-indigo-600/15 blur-3xl" />
@@ -2621,8 +2291,8 @@ export default function App() {
         {/* Brand */}
         <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 via-indigo-500 to-violet-600 shadow-lg shadow-indigo-500/25">
-              <Activity className="h-5 w-5 text-white" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-400/25 bg-slate-900/90 shadow-lg shadow-indigo-500/20">
+              <SeasonalLogo variant={seasonalInfo.variant} size={26} />
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -2715,6 +2385,18 @@ export default function App() {
               return (
                 <div
                   key={srv.id}
+                  draggable={!srv.isDemo}
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData('text/plain', srv.id);
+                  }}
+                  onDragOver={(e) => {
+                    if (!srv.isDemo) e.preventDefault();
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const fromId = e.dataTransfer.getData('text/plain');
+                    if (fromId && fromId !== srv.id) handleReorderServers(fromId, srv.id);
+                  }}
                   onClick={() => {
                     setSelectedId(srv.id);
                     setViewPage('server');
@@ -3915,6 +3597,9 @@ export default function App() {
             console.error(err);
           }
         }}
+        seasonalVariant={seasonalInfo.variant}
+        seasonalDaysRemaining={seasonalInfo.daysRemaining}
+        onPreviewSnow={() => setSnowPreviewTick((n) => n + 1)}
         onOpenSupport={() => setSupportModalOpen(true)}
         onToast={(type, message) => pushToast(type, message)}
       /></Suspense>)}
@@ -3947,7 +3632,28 @@ export default function App() {
         document.body
       )}
       </div>
+          {showStickersOnCurrentView && (
+        <WorkspaceStickersLayer
+          stickers={getViewStickers(workspaceLayout[activeStickerKey], activeShell)}
+          editMode={workspaceEditMode}
+          isLight={activeShell === 'atelier'}
+          containerRef={stickerStageRef}
+          onChangeStickers={(nextStickers) =>
+            handleUpdateWorkspaceView(
+              activeStickerKey,
+              setViewStickers(workspaceLayout[activeStickerKey], activeShell, nextStickers)
+            )
+          }
+        />
+      )}
+      </div>
     </div>
+    <IdleSnowOverlay
+      enabled={settings.snowEnabled !== false}
+      isLightTheme={activeShell === 'atelier'}
+      previewTrigger={snowPreviewTick}
+      idleMs={30000}
+    />
 
       {/* FIRST-RUN 3-STEP WELCOME WIZARD */}
       {settingsLoaded && !settings.onboardingDone && (

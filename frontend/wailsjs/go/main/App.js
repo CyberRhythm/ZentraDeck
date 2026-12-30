@@ -14,6 +14,10 @@ export function CancelQuickCommand(arg1) {
   return window['go']['main']['App']['CancelQuickCommand'](arg1);
 }
 
+export function CheckForUpdates() {
+  return window['go']['main']['App']['CheckForUpdates']();
+}
+
 export function CheckSysstatPreflight(arg1) {
   return window['go']['main']['App']['CheckSysstatPreflight'](arg1);
 }
@@ -102,12 +106,12 @@ export function GetDockerImages(arg1) {
   return window['go']['main']['App']['GetDockerImages'](arg1);
 }
 
-export function GetDockerStats(arg1) {
-  return window['go']['main']['App']['GetDockerStats'](arg1);
-}
-
 export function GetDockerLogs(arg1, arg2) {
   return window['go']['main']['App']['GetDockerLogs'](arg1, arg2);
+}
+
+export function GetDockerStats(arg1) {
+  return window['go']['main']['App']['GetDockerStats'](arg1);
 }
 
 export function GetDomainsOverview(arg1) {
@@ -120,6 +124,10 @@ export function GetReportExportInfo() {
 
 export function GetScheduledTasks(arg1) {
   return window['go']['main']['App']['GetScheduledTasks'](arg1);
+}
+
+export function GetSeasonalIconState() {
+  return window['go']['main']['App']['GetSeasonalIconState']();
 }
 
 export function GetSecurityAudit(arg1) {
@@ -236,6 +244,10 @@ export function RemoveDockerContainer(arg1, arg2, arg3, arg4) {
 
 export function RemoveDockerImage(arg1, arg2, arg3) {
   return window['go']['main']['App']['RemoveDockerImage'](arg1, arg2, arg3);
+}
+
+export function ReorderServers(arg1) {
+  return window['go']['main']['App']['ReorderServers'](arg1);
 }
 
 export function ResizePTY(arg1, arg2, arg3) {

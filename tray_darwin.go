@@ -4,6 +4,8 @@ package main
 
 const platformSupportsTray = false
 
+var trayIconBytes []byte
+
 func (a *App) startTray() {}
 
 func (a *App) stopTray() {

@@ -213,6 +213,13 @@ Explore 3 simulated Linux nodes (`Web`, `Database`, `Edge Gateway`) offline with
 
 ---
 
+### Workspace Customization & Personalization (v0.9)
+- **Unified Drag & Drop Dashboard Grid:** Reorder, resize (`S / M / L / Full`), hide, or restore **every default overview & fleet card** alongside **16 live utility widgets** (Quick Control Deck, Sticky Desk Note, Live Clock, World Server Clocks, Docker & Systemd Pulses, Security Shield, Fleet Radar, Ping Meter, RAM/Swap Breakdown, Load Average, Host Specs, Disk Watchdog, Pomodoro Focus Timer, Persistent Ops Checklist & Quick Tools).
+- **156 Transparent SVG Stickers (12 Categories + Search):** Decorate your workspace with anime icons, cute/pastel art, cars & gaming, pets, developer/cyber badges, holiday items, and iconic cultural packs (Iran, Japan, Korea, China, Europe, World & Tropical) — with **per-theme sticker layouts** by default, a **Shared / Per-Theme toggle**, and one-click **Copy to All Themes**.
+- **Frameless Adaptive Titlebar & Server Drag-Reorder:** Sleek custom window chrome matching all 4 UI shells (`Bento`, `Cockpit`, `Atelier`, `Original`) plus persistent drag-and-drop server ordering across every shell and Fleet Overview.
+- **Holiday Snowfall & 100% Offline Seasonal Icon:** Optional gentle snowfall after 30 seconds of idle time (mouse movement never interrupts it; click to dismiss) and a VLC-style 30-day offline seasonal icon cycle (Santa Hat / Snowy / Classic) in both the app chrome and system tray.
+- **Opt-In Privacy-First Update Checker:** Manual one-click **Check for Updates** in Settings → About (checks GitHub Releases only when clicked; sends zero user or server telemetry) — fully localized across all **11 languages**.
+
 ## Active Development & Roadmap
 
 **ZentraDeck is actively developed, and with every update we strive to add more practical, community-requested features** — while keeping the application lightweight, local-first, zero-telemetry, and 100% free.
@@ -220,7 +227,7 @@ Explore 3 simulated Linux nodes (`Web`, `Database`, `Edge Gateway`) offline with
 Planned highlights for upcoming releases include:
 - **Multi-Pane Split PTY Terminals:** Run side-by-side interactive SSH terminals across multiple servers in a single workspace.
 - **SSH Jump Host (`ProxyJump`) & Bastion Chaining:** Reach private VPC and internal servers through multi-hop SSH bastions effortlessly.
-- **Custom Dashboard Widgets & Pinned Metrics:** Pin custom shell probes, service statuses, or container monitors directly onto each server's Overview.
+- **Custom Shell Probe Widgets:** Pin user-defined shell commands and live output widgets directly alongside the built-in v0.9 draggable workspace grid.
 - **Continuous Feature Expansion:** More operator tools, security checks, and workflow improvements driven directly by your GitHub Issues and feedback.
 
 ---
@@ -241,7 +248,7 @@ ZentraDeck relies exclusively on Go's standard library (`crypto/mlkem`, `crypto/
 
 ### Automated Pre-Release Security & Zero-Telemetry Gate
 Every GitHub Actions release must pass the **`Pre-Release Security & Zero-Telemetry Audit`** job before any binary is built or published:
-- **Zero-Telemetry Static Check:** Fails the build if any forbidden outbound HTTP client (`net/http`, `fetch`, `axios`, `XMLHttpRequest`, `WebSocket`, `sendBeacon`) or dangerous DOM sink (`eval`, `innerHTML`, `dangerouslySetInnerHTML`) exists in source code.
+- **Zero-Telemetry Static Check:** Fails the build if any forbidden outbound HTTP client (`net/http`, `fetch`, `axios`, `XMLHttpRequest`, `WebSocket`, `sendBeacon`) or dangerous DOM sink (`eval`, `innerHTML`, `dangerouslySetInnerHTML`) exists in source code (only the strictly manual, opt-in `GET` GitHub Releases version check in `v09_features.go` is allowed — zero background traffic, zero user data sent).
 - **Vulnerability Scanning & Tests:** Runs `go vet`, **`go test`** (including Post-Quantum KEX, `ML-KEM-1024` 3-factor round-trip, tamper-detection, and legacy vault compatibility suites), **`govulncheck`** (on the latest patched stable Go toolchain), and **`npm audit --omit=dev --audit-level=high`**.
 - **Cryptographic Integrity:** Generates both **`SHA512SUMS.txt`** and **`SHA256SUMS.txt`** for every release artifact.
 - **Hardened Local Storage & Vault Exports:** Enforces `0600` / `0700` file permissions on encrypted credentials, `.zdkey` recovery keys, `.zdvault` binary exports, SSH known hosts, SFTP backups, snippets, and exported reports, while Windows toast notifications invoke the explicit `System32` PowerShell binary with XML-escaped, Base64-encoded payloads.
