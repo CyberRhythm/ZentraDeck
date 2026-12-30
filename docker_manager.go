@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 type DockerImage struct {
@@ -615,4 +617,114 @@ func (a *App) RemoveDockerContainer(serverID, containerID string, force bool, re
 		msg = fmt.Sprintf("Removed container %s", cid)
 	}
 	return ActionResult{Success: true, Message: msg}
+}
+
+type DockerContainerStat struct {
+	ID         string  `json:"id"`
+	Name       string  `json:"name"`
+	CPUPercent float64 `json:"cpuPercent"`
+	MemUsage   string  `json:"memUsage"`
+	MemPercent float64 `json:"memPercent"`
+}
+
+type DockerStatsResult struct {
+	Success   bool                  `json:"success"`
+	Stats     []DockerContainerStat `json:"stats"`
+	Timestamp string                `json:"timestamp"`
+	Error     string                `json:"error"`
+}
+
+func parsePercentValue(raw string) float64 {
+	s := strings.TrimSpace(strings.TrimSuffix(raw, "%"))
+	s = strings.TrimSpace(strings.ReplaceAll(s, ",", "."))
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil || v < 0 {
+		return 0
+	}
+	if v > 100 {
+		return 100
+	}
+	return float64(int(v*10+0.5)) / 10
+}
+
+func parseDockerStatsOutput(raw string) []DockerContainerStat {
+	var out []DockerContainerStat
+	for _, line := range strings.Split(raw, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		parts := strings.Split(line, "|")
+		if len(parts) < 5 {
+			continue
+		}
+		id := strings.TrimSpace(parts[0])
+		name := strings.TrimSpace(parts[1])
+		cpu := parsePercentValue(parts[2])
+		memUsage := strings.TrimSpace(parts[3])
+		memPct := parsePercentValue(parts[4])
+		out = append(out, DockerContainerStat{
+			ID:         id,
+			Name:       name,
+			CPUPercent: cpu,
+			MemUsage:   memUsage,
+			MemPercent: memPct,
+		})
+	}
+	return out
+}
+
+func (a *App) GetDockerStats(serverID string) DockerStatsResult {
+	cfg, ok := a.findServer(serverID)
+	if !ok {
+		return DockerStatsResult{Success: false, Stats: []DockerContainerStat{}, Error: "server_not_found"}
+	}
+
+	nowStr := time.Now().Format("15:04:05")
+
+	if cfg.IsDemo {
+		var containers []DockerContainer
+		a.mu.Lock()
+		if st, exists := a.demoStates[serverID]; exists {
+			containers = append(containers, st.containers...)
+		}
+		a.mu.Unlock()
+
+		stats := make([]DockerContainerStat, 0, len(containers))
+		for i, c := range containers {
+			if c.State != "running" {
+				continue
+			}
+			baseCPU := 1.4 + float64((i*3+2)%7)*0.9
+			baseMemPct := 14.0 + float64((i*11+5)%38)
+			memTotalMB := 512 + (i%4)*512
+			memUsedMB := int(float64(memTotalMB) * (baseMemPct / 100.0))
+			if memUsedMB < 18 {
+				memUsedMB = 18
+			}
+			stats = append(stats, DockerContainerStat{
+				ID:         c.ID,
+				Name:       c.Name,
+				CPUPercent: float64(int(baseCPU*10+0.5)) / 10,
+				MemUsage:   fmt.Sprintf("%dMiB / %dMiB", memUsedMB, memTotalMB),
+				MemPercent: float64(int(baseMemPct*10+0.5)) / 10,
+			})
+		}
+		return DockerStatsResult{
+			Success:   true,
+			Stats:     stats,
+			Timestamp: nowStr,
+		}
+	}
+
+	cmd := `if command -v docker >/dev/null 2>&1; then docker stats --no-stream --format '{{.ID}}|{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}|{{.MemPerc}}' 2>/dev/null || sudo -n docker stats --no-stream --format '{{.ID}}|{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}|{{.MemPerc}}' 2>/dev/null; fi`
+	out, err := a.runSSHCommand(cfg, cmd)
+	if err != nil && strings.TrimSpace(out) == "" {
+		return DockerStatsResult{Success: false, Stats: []DockerContainerStat{}, Timestamp: nowStr, Error: err.Error()}
+	}
+	return DockerStatsResult{
+		Success:   true,
+		Stats:     parseDockerStatsOutput(out),
+		Timestamp: nowStr,
+	}
 }

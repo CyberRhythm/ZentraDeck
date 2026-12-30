@@ -1347,5 +1347,67 @@ export namespace main {
 	    }
 	}
 
+
+export class DockerContainerStat {
+    id: string;
+    name: string;
+    cpuPercent: number;
+    memUsage: string;
+    memPercent: number;
+
+    static createFrom(source: any = {}) {
+        return new DockerContainerStat(source);
+    }
+
+    constructor(source: any = {}) {
+        if ('string' === typeof source) source = JSON.parse(source);
+        this.id = source["id"];
+        this.name = source["name"];
+        this.cpuPercent = source["cpuPercent"];
+        this.memUsage = source["memUsage"];
+        this.memPercent = source["memPercent"];
+    }
 }
 
+export class DockerStatsResult {
+    success: boolean;
+    stats: DockerContainerStat[];
+    timestamp: string;
+    error: string;
+
+    static createFrom(source: any = {}) {
+        return new DockerStatsResult(source);
+    }
+
+    constructor(source: any = {}) {
+        if ('string' === typeof source) source = JSON.parse(source);
+        this.success = source["success"];
+        this.stats = this.convertValues(source["stats"], DockerContainerStat);
+        this.timestamp = source["timestamp"];
+        this.error = source["error"];
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+        if (!a) {
+            return a;
+        }
+        if (a.slice && a.map) {
+            return (a as any[]).map(elem => this.convertValues(elem, classs));
+        }
+        if ("object" === typeof a) {
+            if (asMap) {
+                for (const key of Object.keys(a)) {
+                    a[key] = new classs(a[key]);
+                }
+                return a;
+            }
+            var result = new classs();
+            for (var key of Object.keys(a)) {
+                result[key] = this.convertValues(a[key], classs);
+            }
+            return result;
+        }
+        return a;
+    }
+}
+}

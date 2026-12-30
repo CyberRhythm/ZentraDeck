@@ -52,6 +52,8 @@ export function GetDemoServers():Promise<Array<main.ServerConfig>>;
 
 export function GetDockerImages(arg1:string):Promise<main.DockerImagesResult>;
 
+export function GetDockerStats(arg1:string):Promise<main.DockerStatsResult>;
+
 export function GetDockerLogs(arg1:string,arg2:string):Promise<string>;
 
 export function GetDomainsOverview(arg1:string):Promise<main.DomainsOverviewResult>;
