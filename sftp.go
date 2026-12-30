@@ -973,6 +973,209 @@ func (a *App) SFTPUploadFile(serverID, remoteDir string) ActionResult {
 	return ActionResult{Success: true, Message: "Uploaded " + baseName}
 }
 
+type folderUploadItem struct {
+	LocalPath  string
+	RemotePath string
+	IsDir      bool
+}
+
+func buildFolderUploadPlan(localDir, remoteParent string) (string, []folderUploadItem, error) {
+	lst, err := os.Stat(localDir)
+	if err != nil {
+		return "", nil, err
+	}
+	if !lst.IsDir() {
+		return "", nil, errors.New("selected item is not a folder")
+	}
+
+	baseName, err := validateBaseName(filepath.Base(localDir))
+	if err != nil {
+		return "", nil, err
+	}
+
+	remoteRoot := path.Join(remoteParent, baseName)
+	items := []folderUploadItem{
+		{LocalPath: localDir, RemotePath: remoteRoot, IsDir: true},
+	}
+
+	err = filepath.WalkDir(localDir, func(localPath string, d os.DirEntry, werr error) error {
+		if werr != nil {
+			return werr
+		}
+		if localPath == localDir {
+			return nil
+		}
+		// Skip symlinks to prevent directory loops or unintended traversal
+		if d.Type()&os.ModeSymlink != 0 {
+			return nil
+		}
+
+		rel, rerr := filepath.Rel(localDir, localPath)
+		if rerr != nil {
+			return rerr
+		}
+		slashRel := filepath.ToSlash(rel)
+		segments := strings.Split(slashRel, "/")
+		cleanSegs := make([]string, 0, len(segments))
+		for _, seg := range segments {
+			cleanSeg, verr := validateBaseName(seg)
+			if verr != nil {
+				return fmt.Errorf("invalid name %q: %w", seg, verr)
+			}
+			cleanSegs = append(cleanSegs, cleanSeg)
+		}
+
+		remotePath := path.Join(append([]string{remoteRoot}, cleanSegs...)...)
+		if d.IsDir() {
+			items = append(items, folderUploadItem{
+				LocalPath:  localPath,
+				RemotePath: remotePath,
+				IsDir:      true,
+			})
+			return nil
+		}
+		if d.Type().IsRegular() {
+			items = append(items, folderUploadItem{
+				LocalPath:  localPath,
+				RemotePath: remotePath,
+				IsDir:      false,
+			})
+		}
+		return nil
+	})
+	if err != nil {
+		return "", nil, err
+	}
+	return baseName, items, nil
+}
+
+func uploadSingleFileToSFTP(sc *sftp.Client, localPath, remotePath string) error {
+	if parent := path.Dir(remotePath); parent != "" && parent != "." && parent != "/" {
+		if err := sc.MkdirAll(parent); err != nil {
+			return err
+		}
+	}
+	src, err := os.Open(localPath)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+
+	dst, err := sc.Create(remotePath)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(dst, src); err != nil {
+		_ = dst.Close()
+		return err
+	}
+	return dst.Close()
+}
+
+func (a *App) uploadLocalFolder(serverID, remoteDir, localDir string) ActionResult {
+	cfg, ok := a.findServer(serverID)
+	if !ok {
+		return ActionResult{Success: false, Message: "server_not_found"}
+	}
+	parent, perr := sanitizeRemotePath(remoteDir)
+	if perr != nil || parent == "" {
+		return ActionResult{Success: false, Message: "invalid destination directory"}
+	}
+
+	baseName, items, err := buildFolderUploadPlan(localDir, parent)
+	if err != nil {
+		return ActionResult{Success: false, Message: err.Error()}
+	}
+
+	dirsCount := 0
+	filesCount := 0
+
+	if cfg.IsDemo {
+		demoFSMu.Lock()
+		defer demoFSMu.Unlock()
+		fs := getOrInitDemoFS(serverID, cfg.Username)
+		nowStr := time.Now().Format("2006-01-02 15:04")
+		for _, item := range items {
+			if item.IsDir {
+				fs[item.RemotePath] = &demoFSNode{
+					isDir:   true,
+					mode:    "drwxr-xr-x",
+					modTime: nowStr,
+				}
+				dirsCount++
+				continue
+			}
+			data, rerr := os.ReadFile(item.LocalPath)
+			if rerr != nil {
+				return ActionResult{Success: false, Message: rerr.Error()}
+			}
+			if len(data) > maxEditableFileBytes {
+				data = data[:maxEditableFileBytes]
+			}
+			fs[item.RemotePath] = &demoFSNode{
+				isDir:   false,
+				content: string(data),
+				mode:    "-rw-r--r--",
+				modTime: nowStr,
+			}
+			filesCount++
+		}
+		return ActionResult{
+			Success: true,
+			Message: fmt.Sprintf("Uploaded folder %s (%d files, %d folders)", baseName, filesCount, dirsCount),
+		}
+	}
+
+	err = a.withSFTP(cfg, func(sc *sftp.Client, _ string) error {
+		for _, item := range items {
+			if item.IsDir {
+				if mkErr := sc.MkdirAll(item.RemotePath); mkErr != nil {
+					return fmt.Errorf("mkdir %s: %w", item.RemotePath, mkErr)
+				}
+				dirsCount++
+				continue
+			}
+			if upErr := uploadSingleFileToSFTP(sc, item.LocalPath, item.RemotePath); upErr != nil {
+				return fmt.Errorf("upload %s: %w", item.RemotePath, upErr)
+			}
+			filesCount++
+		}
+		return nil
+	})
+	if err != nil {
+		return ActionResult{Success: false, Message: err.Error()}
+	}
+	return ActionResult{
+		Success: true,
+		Message: fmt.Sprintf("Uploaded folder %s (%d files, %d folders)", baseName, filesCount, dirsCount),
+	}
+}
+
+func (a *App) SFTPUploadFolder(serverID, remoteDir string) ActionResult {
+	if a.ctx == nil {
+		return ActionResult{Success: false, Message: "window context unavailable"}
+	}
+	if _, ok := a.findServer(serverID); !ok {
+		return ActionResult{Success: false, Message: "server_not_found"}
+	}
+	parent, perr := sanitizeRemotePath(remoteDir)
+	if perr != nil || parent == "" {
+		return ActionResult{Success: false, Message: "invalid destination directory"}
+	}
+
+	localDir, err := wailsruntime.OpenDirectoryDialog(a.ctx, wailsruntime.OpenDialogOptions{
+		Title: "Upload Folder to Server",
+	})
+	if err != nil {
+		return ActionResult{Success: false, Message: err.Error()}
+	}
+	if strings.TrimSpace(localDir) == "" {
+		return ActionResult{Success: false, Message: "cancelled"}
+	}
+
+	return a.uploadLocalFolder(serverID, parent, localDir)
+}
+
 func (a *App) SFTPDownloadFile(serverID, remotePath string) ActionResult {
 	if a.ctx == nil {
 		return ActionResult{Success: false, Message: "window context unavailable"}

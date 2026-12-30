@@ -294,6 +294,10 @@ export function SFTPUploadFile(arg1, arg2) {
   return window['go']['main']['App']['SFTPUploadFile'](arg1, arg2);
 }
 
+export function SFTPUploadFolder(arg1, arg2) {
+  return window['go']['main']['App']['SFTPUploadFolder'](arg1, arg2);
+}
+
 export function SFTPWriteFile(arg1, arg2, arg3) {
   return window['go']['main']['App']['SFTPWriteFile'](arg1, arg2, arg3);
 }

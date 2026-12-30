@@ -4,6 +4,7 @@ export interface SftpStrings {
   tabFiles: string;
   title: string;
   upload: string;
+  uploadFolder: string;
   newFolder: string;
   newFile: string;
   refresh: string;
@@ -54,6 +55,7 @@ const EN: SftpStrings = {
   tabFiles: 'Files (SFTP)',
   title: 'SFTP File Manager & Quick Editor',
   upload: 'Upload',
+  uploadFolder: 'Upload Folder',
   newFolder: 'New Folder',
   newFile: 'New File',
   refresh: 'Refresh',
@@ -104,6 +106,7 @@ const FA: SftpStrings = {
   tabFiles: 'فایل‌ها (SFTP)',
   title: 'فایل‌منیجر SFTP و ویرایشگر سریع کانفیگ',
   upload: 'آپلود',
+  uploadFolder: 'آپلود پوشه',
   newFolder: 'پوشه جدید',
   newFile: 'فایل جدید',
   refresh: 'بروزرسانی',
@@ -154,6 +157,7 @@ const ZH: SftpStrings = {
   tabFiles: '文件 (SFTP)',
   title: 'SFTP 文件管理与快捷编辑',
   upload: '上传',
+  uploadFolder: '上传文件夹',
   newFolder: '新建文件夹',
   newFile: '新建文件',
   refresh: '刷新',
@@ -204,6 +208,7 @@ const DE: SftpStrings = {
   tabFiles: 'Dateien (SFTP)',
   title: 'SFTP-Dateimanager & Schnelleditor',
   upload: 'Hochladen',
+  uploadFolder: 'Ordner hochladen',
   newFolder: 'Neuer Ordner',
   newFile: 'Neue Datei',
   refresh: 'Aktualisieren',
@@ -254,6 +259,7 @@ const FR: SftpStrings = {
   tabFiles: 'Fichiers (SFTP)',
   title: 'Gestionnaire SFTP & Éditeur rapide',
   upload: 'Téléverser',
+  uploadFolder: 'Téléverser un dossier',
   newFolder: 'Nouveau dossier',
   newFile: 'Nouveau fichier',
   refresh: 'Actualiser',
@@ -304,6 +310,7 @@ const ES: SftpStrings = {
   tabFiles: 'Archivos (SFTP)',
   title: 'Gestor SFTP y Editor rápido',
   upload: 'Subir',
+  uploadFolder: 'Subir carpeta',
   newFolder: 'Nueva carpeta',
   newFile: 'Nuevo archivo',
   refresh: 'Actualizar',
@@ -354,6 +361,7 @@ const PT: SftpStrings = {
   tabFiles: 'Arquivos (SFTP)',
   title: 'Gerenciador SFTP e Editor rápido',
   upload: 'Enviar',
+  uploadFolder: 'Enviar pasta',
   newFolder: 'Nova pasta',
   newFile: 'Novo arquivo',
   refresh: 'Atualizar',
@@ -404,6 +412,7 @@ const RU: SftpStrings = {
   tabFiles: 'Файлы (SFTP)',
   title: 'Файловый менеджер SFTP и редактор',
   upload: 'Загрузить',
+  uploadFolder: 'Загрузить папку',
   newFolder: 'Новая папка',
   newFile: 'Новый файл',
   refresh: 'Обновить',
@@ -454,6 +463,7 @@ const JA: SftpStrings = {
   tabFiles: 'ファイル (SFTP)',
   title: 'SFTP ファイル管理・クイックエディタ',
   upload: 'アップロード',
+  uploadFolder: 'フォルダをアップロード',
   newFolder: '新規フォルダ',
   newFile: '新規ファイル',
   refresh: '更新',
@@ -504,6 +514,7 @@ const KO: SftpStrings = {
   tabFiles: '파일 (SFTP)',
   title: 'SFTP 파일 관리자 및 빠른 편집기',
   upload: '업로드',
+  uploadFolder: '폴더 업로드',
   newFolder: '새 폴더',
   newFile: '새 파일',
   refresh: '새로고침',
@@ -554,6 +565,7 @@ const ID: SftpStrings = {
   tabFiles: 'File (SFTP)',
   title: 'Manajer File SFTP & Editor Cepat',
   upload: 'Unggah',
+  uploadFolder: 'Unggah Folder',
   newFolder: 'Folder Baru',
   newFile: 'File Baru',
   refresh: 'Muat Ulang',
